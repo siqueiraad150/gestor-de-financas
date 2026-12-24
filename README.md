@@ -287,7 +287,7 @@ Uma funcionalidade só deve ser considerada concluída quando:
 
 ## 13. Estado atual e desenvolvimento local
 
-> Atualizado em 2026-12-24 — Fase 1: etapas 1 a 4 concluídas (base, design system, utilitários financeiros, schema inicial com RLS aplicado no projeto **dev**). Ainda não há telas de login/ambientes; produção ainda não recebeu as migrations. Ainda não há autenticação, banco nem telas do produto.
+> Atualizado em 2026-12-24 — Fase 1: etapas 1 a 5 concluídas (base, design system, utilitários financeiros, banco com RLS, login e primeiro acesso), validadas no projeto **dev**. Produção ainda não recebeu migrations nem configuração. Módulos financeiros (contas, movimentações) ainda não existem. Ainda não há autenticação, banco nem telas do produto.
 
 ### Stack instalada
 
@@ -318,7 +318,8 @@ src/
   app/        # App, provedores globais, definição de rotas e testes de rotas
   components/ui/  # componentes base (shadcn/ui adaptado)
   lib/finance/    # moeda (centavos) e datas — funções puras e testadas
-  lib/supabase/   # tipos gerados do banco (npm run db:types)
+  lib/supabase/   # cliente Supabase e tipos gerados (npm run db:types)
+  features/       # auth (login/cadastro), workspaces (ambientes, primeiro acesso), dashboard
   routes/     # componentes de rota (páginas); routes/dev só existe em desenvolvimento
   styles/     # CSS global e tokens
   test/       # configuração dos testes
@@ -371,3 +372,18 @@ Dois projetos na organização do cliente, ambos em São Paulo (`sa-east-1`):
 Primeira vez numa máquina: `npx supabase login` (abre o navegador; usar a conta do cliente) e `npx supabase link --project-ref yxtaofqfhmjnesakocqr`.
 
 **Modelo atual**: `profiles` (criado no cadastro), `workspaces` (`personal`/`mei`, um de cada por dono, exclusão lógica via `archived_at`), `workspace_members` (papel `owner`/`editor`/`viewer`). Escrita de ambientes só pela função `create_workspace`, que usa o usuário autenticado como dono. Aviso esperado do advisor: `create_workspace` é `SECURITY DEFINER` executável por `authenticated` (intencional).
+
+### Login e ambientes (etapa 5)
+
+- **Rotas:** `/entrar`, `/cadastro` (públicas) · `/app` (exige login) → último ambiente usado ou primeiro acesso · `/app/ambientes/novo` (escolher/ativar Pessoal e MEI) · `/app/:workspaceId` (visão geral do ambiente).
+- O **seletor Pessoal/MEI** fica sempre visível no cabeçalho; o ambiente faz parte da URL. Um ID que não está na lista do usuário (filtrada pelo RLS) redireciona para `/app`.
+- A navegação de módulos (`src/features/workspaces/navigation.ts`) lista **somente módulos implementados**; hoje, apenas "Visão geral".
+- Senha: mínimo 8 caracteres com letras e números. A regra vale no cliente e no Supabase Auth (`config.jsonc`).
+- Testes de interface usam um Supabase falso (`src/test/fakeSupabase.ts`); nenhum teste de tela acessa a rede.
+
+**Configuração de Auth do projeto dev** (aplicada com `npx supabase config push`, depois de revisar com `npx supabase config diff`): site `http://localhost:5173`, senha ≥ 8 com letras e números, **confirmação de e-mail desligada**.
+
+**Antes de liberar cadastros em produção:**
+1. Configurar SMTP próprio (por exemplo Resend, Postmark ou SES). O e-mail padrão do Supabase só entrega para membros da equipe, no máximo 2 por hora.
+2. Ligar a confirmação de e-mail.
+3. Definir Site URL e Redirect URLs com o domínio da Vercel.
