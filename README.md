@@ -1,0 +1,351 @@
+# Gestor Financeiro — README
+
+> Nome do produto: **a definir**  
+> Tipo: aplicação SaaS web responsiva para gestão financeira pessoal e de MEI.  
+> Idioma inicial: português do Brasil (pt-BR).
+
+## 1. Visão do produto
+
+O produto será um gestor financeiro que permite ao usuário organizar, em uma única conta, dois ambientes financeiros independentes:
+
+- **Pessoal:** organização das finanças da pessoa física.
+- **MEI:** gestão financeira e acompanhamento de informações úteis para a rotina do Microempreendedor Individual.
+
+A experiência deve ser simples para quem não entende de contabilidade, mas confiável o suficiente para uso recorrente. O sistema deve priorizar clareza, consistência, segurança dos dados e facilidade para registrar e consultar movimentações.
+
+O nome e a marca ainda não foram definidos. Não inventar nome definitivo, logotipo ou identidade final sem aprovação.
+
+## 2. Objetivos principais
+
+1. Reunir os ambientes pessoal e MEI em uma única conta de acesso.
+2. Manter os dados, saldos, relatórios e categorias de cada ambiente separados.
+3. Facilitar o registro de receitas, despesas, transferências e compromissos.
+4. Oferecer dashboards e relatórios que ajudem o usuário a entender sua situação financeira.
+5. No ambiente MEI, acompanhar faturamento bruto, recebimentos, despesas e obrigações, sem se apresentar como substituto de contador ou de sistemas oficiais.
+6. Construir uma base segura, extensível e preparada para uma futura oferta SaaS por assinatura.
+
+## 3. Princípios do produto
+
+- **Separação real dos ambientes:** cada registro pertence a um ambiente (`workspace`).
+- **Transparência financeira:** deixar claro o que é receita, despesa, transferência, estorno, saldo e resultado.
+- **Sem duplicidade:** transferências entre contas não são receita nem despesa. Pagamento de fatura não pode duplicar compras já lançadas.
+- **Confiabilidade:** valores monetários nunca devem usar ponto flutuante binário.
+- **Segurança por padrão:** autorização no servidor e isolamento dos dados no banco.
+- **Mobile-first responsivo:** uso confortável em computador, tablet e celular.
+- **Acessibilidade:** navegação por teclado, foco visível, contraste e rótulos adequados.
+- **Evolução incremental:** entregar módulos funcionais por etapas, sem construir telas falsas ou fluxos apenas decorativos.
+
+## 4. Ambientes e módulos
+
+### 4.1 Ambiente Pessoal
+
+1. Dashboard
+2. Movimentações
+3. Contas a pagar
+4. Contas e carteiras
+5. Cartões de crédito
+6. Planejamento e metas
+7. Relatórios
+8. Recorrências
+9. Documentos
+10. Configurações
+
+### 4.2 Ambiente MEI
+
+1. Dashboard
+2. Movimentações
+3. Recebimentos
+4. Despesas
+5. Contas a pagar
+6. Clientes
+7. Contas e caixas
+8. Notas fiscais — controle e referência de documentos
+9. Faturamento
+10. Obrigações do MEI
+11. Relatórios fiscais
+12. Configurações
+
+Os módulos podem ser entregues gradualmente. A presença de um item no planejamento não significa que ele já esteja implementado.
+
+## 5. Fluxos essenciais
+
+### 5.1 Primeiro acesso
+
+1. Criar conta e autenticar.
+2. Configurar dados básicos do perfil.
+3. Escolher quais ambientes deseja ativar: Pessoal, MEI ou ambos.
+4. Criar os respectivos workspaces.
+5. Entrar no dashboard do ambiente escolhido.
+6. Alternar entre ambientes por um seletor persistente na navegação.
+
+### 5.2 Movimentação financeira
+
+Uma movimentação deve considerar, conforme o tipo:
+
+- tipo: receita, despesa ou transferência;
+- descrição;
+- valor;
+- categoria;
+- conta de origem/destino;
+- data de competência ou ocorrência, conforme a regra do módulo;
+- vencimento, quando aplicável;
+- status: pendente, pago/recebido ou cancelado;
+- observações;
+- anexo opcional;
+- origem do lançamento: manual, recorrência, importação ou integração.
+
+### 5.3 Recebimentos MEI
+
+Permitir registrar recebimentos por PIX, dinheiro, transferência e outros meios. O registro manual não deve ser tratado como confirmação bancária. Prever conciliação com extrato ou importação futura, e orientar o usuário a conferir o crédito efetivo na conta.
+
+### 5.4 Cartão de crédito
+
+- A compra deve ser registrada na data correta e vinculada ao cartão.
+- A fatura agrupa compras e ajustes.
+- O pagamento da fatura liquida a obrigação; não deve criar uma segunda despesa para as mesmas compras.
+- Estornos, parcelamentos e compras canceladas precisam de regras próprias e testes.
+
+### 5.5 Transferência entre ambientes
+
+Se houver transferência entre Pessoal e MEI, ela deve gerar registros correspondentes nos dois ambientes, com vínculo entre eles, sem contabilizar receita ou despesa artificial. O fluxo deve deixar explícito que os ambientes continuam separados.
+
+## 6. Regras importantes para o ambiente MEI
+
+O sistema é uma ferramenta de organização e preparação de informações. Não deve afirmar que substitui contador, prefeitura, emissor oficial de NFS-e ou portal do governo.
+
+- Diferenciar **faturamento/receita bruta** de lucro ou resultado.
+- Não classificar automaticamente todo PIX recebido como receita: permitir identificar assinatura, venda/serviço, transferência própria, estorno, empréstimo ou outra origem.
+- Não presumir que todo recebimento exige nota fiscal ou que nenhum recebimento exige. A regra depende da operação, do tomador, da atividade e das normas vigentes.
+- Não codificar limites, prazos, regras fiscais ou obrigações anuais como constantes permanentes sem validação em fontes oficiais atualizadas.
+- Permitir registrar dados de notas emitidas e anexar documentos, sem alegar emissão oficial se não houver integração autorizada.
+- Manter histórico e permitir exportação dos dados para conferência.
+- A elegibilidade da atividade/CNAE para MEI deve ser confirmada pelo usuário com orientação adequada; o sistema não deve validar isso por suposição.
+
+## 7. Arquitetura técnica proposta
+
+A stack abaixo é uma direção inicial, não uma autorização para substituir a tecnologia já existente. Antes de instalar dependências ou reestruturar o projeto, verificar o repositório atual.
+
+- Frontend: React + TypeScript.
+- Estilização: Tailwind CSS.
+- Componentes: shadcn/ui, com personalização por tokens próprios.
+- Primitivos acessíveis: Radix UI quando necessário.
+- Animações: CSS para efeitos simples; Motion para interações React mais elaboradas.
+- Ícones: Lucide React.
+- Gráficos: Recharts ou solução já adotada no repositório.
+- Backend sugerido: Supabase (PostgreSQL, Auth, Storage) ou backend existente.
+- Banco: PostgreSQL.
+- Hospedagem: definir conforme arquitetura e ambiente atual.
+
+### 7.1 Entidades iniciais
+
+- `users`
+- `profiles`
+- `workspaces`
+- `workspace_members`
+- `business_profiles`
+- `accounts`
+- `categories`
+- `transactions`
+- `transfers`
+- `recurrences`
+- `credit_cards`
+- `card_transactions`
+- `invoices` (faturas de cartão)
+- `customers`
+- `subscriptions` (assinaturas cobradas pelo negócio do usuário, se aplicável)
+- `payments`
+- `service_invoices`
+- `tax_obligations`
+- `monthly_revenue_reports`
+- `attachments`
+- `audit_logs`
+
+A modelagem deve ser refinada antes das migrations. Nem toda entidade precisa entrar no MVP.
+
+### 7.2 Regras de dados
+
+- Todo dado financeiro deve estar vinculado a `workspace_id`.
+- Usar UUIDs ou identificadores seguros.
+- Valores monetários em centavos (`BIGINT`) ou `NUMERIC` com precisão definida; nunca `float`/`double` para dinheiro.
+- Definir política de datas, timezone e datas de competência/vencimento.
+- Aplicar Row Level Security (RLS) no banco quando suportado.
+- Validar autorização também no backend/servidor; RLS não substitui validação de regras de negócio.
+- Não confiar em `user_id`, `workspace_id`, valor ou status enviados pelo cliente sem validar permissão e consistência.
+- Preferir exclusão lógica para registros financeiros e manter trilha de auditoria.
+- Não armazenar dados sensíveis desnecessários.
+- Anexos devem ter controle de acesso e URLs temporárias quando aplicável.
+
+## 8. Direção visual
+
+A identidade definitiva ainda será aprovada. A direção inicial é moderna, tecnológica, minimalista e profissional, evitando o visual genérico de dashboards gerados automaticamente.
+
+Paleta de referência inicial (ajustável):
+- Azul-marinho: `#102A43` — confiança e estrutura.
+- Verde: `#16876C` — receitas e estados positivos.
+- Fundo claro: `#F2F5F8`.
+- Branco: `#FFFFFF`.
+- Vermelho: `#E45B5B` — erros e alertas relevantes.
+
+### Princípios visuais
+
+- Hierarquia tipográfica forte e consistente.
+- Espaçamento intencional e alinhamento rigoroso.
+- Tabelas e listas financeiras legíveis, sem excesso de cards.
+- Números alinhados e fáceis de comparar.
+- Gráficos com legenda, contexto, período e valores compreensíveis.
+- Estados vazios úteis, estados de carregamento discretos e mensagens de erro acionáveis.
+- Animações curtas e funcionais; nunca prejudicar leitura, desempenho ou acessibilidade.
+- Evitar gradientes decorativos em excesso, glassmorphism indiscriminado, sombras pesadas, bordas em todos os elementos e cards repetidos sem função.
+- Não usar emojis como substitutos de ícones de interface.
+- Não misturar bibliotecas visuais sem uma camada de design system.
+
+### Referências de interface e implementação
+
+Consultar as referências antes de criar ou alterar componentes relevantes:
+
+- Transitions.dev — https://transitions.dev/
+- React Bits — https://reactbits.dev/
+- shadcn/ui — https://ui.shadcn.com/docs
+- Motion for React — https://motion.dev/docs/react
+- Radix UI — https://www.radix-ui.com/primitives/docs/overview/introduction
+- Lucide React — https://lucide.dev/guide/react
+
+As referências servem para estudo e inspiração. Não copiar uma página inteira nem combinar efeitos aleatórios. Adaptar componentes ao design system do produto.
+
+## 9. Roadmap sugerido
+
+### Fase 1 — Fundação
+- Inspecionar o repositório e documentar a stack real.
+- Autenticação e perfil.
+- Criação e seleção de ambientes.
+- Layout responsivo e navegação.
+- Design tokens e componentes base.
+- Dashboard inicial com estados reais ou claramente identificados como demonstração.
+
+### Fase 2 — Financeiro básico
+- Contas e carteiras.
+- Categorias.
+- Receitas e despesas.
+- Transferências.
+- Filtros e busca.
+- Resumos e relatórios básicos.
+
+### Fase 3 — Recursos pessoais
+- Cartões e faturas.
+- Metas e orçamento.
+- Recorrências.
+- Documentos e exportações.
+
+### Fase 4 — Gestão MEI
+- Perfil do negócio.
+- Clientes.
+- Recebimentos e despesas.
+- Faturamento bruto mensal/anual.
+- Controle de documentos e notas.
+- Obrigações e lembretes configuráveis.
+
+### Fase 5 — Evolução
+- Conciliação bancária/importação de extratos.
+- Relatórios avançados.
+- Assistente inteligente com confirmação antes de gravar lançamentos.
+- Planos, cobrança SaaS e painel administrativo.
+
+## 10. Critérios de qualidade
+
+Uma funcionalidade só deve ser considerada concluída quando:
+
+- O fluxo principal funciona de ponta a ponta.
+- Dados são persistidos e carregados corretamente.
+- Permissões e isolamento por ambiente foram verificados.
+- Há estados de carregamento, vazio, sucesso e erro.
+- Formulários validam entradas e exibem mensagens claras.
+- A interface funciona em telas pequenas e grandes.
+- Não há erros relevantes no console.
+- Testes adequados foram executados.
+- A documentação foi atualizada quando necessário.
+
+## 11. Segurança, privacidade e conformidade
+
+- Aplicar princípio do menor privilégio.
+- Nunca colocar secrets ou chaves privadas no frontend ou no Git.
+- Usar variáveis de ambiente e manter `.env.example` sem segredos.
+- Validar entradas no servidor.
+- Proteger uploads e downloads.
+- Registrar eventos importantes sem gravar segredos ou dados excessivos.
+- Prever exportação e exclusão de dados conforme política do produto e legislação aplicável.
+- Considerar LGPD desde a modelagem.
+- Não prometer conformidade legal ou fiscal automática.
+
+## 12. Como começar
+
+1. Leia `CLAUDE.md` integralmente.
+2. Inspecione o repositório atual antes de modificar qualquer arquivo.
+3. Identifique stack, rotas, componentes, banco, autenticação e padrões já existentes.
+4. Compare o estado atual com este README e registre divergências.
+5. Proponha um plano pequeno para a próxima etapa.
+6. Implemente de forma incremental, sem reescrever partes funcionais sem necessidade.
+
+## 13. Estado atual e desenvolvimento local
+
+> Atualizado em 2026-12-23 — Fase 1: etapas 1 (base do projeto), 2 (design tokens e componentes base) e 3 (utilitários de moeda e datas) concluídas. Ainda não há autenticação, banco nem telas do produto.
+
+### Stack instalada
+
+- Vite 8 + React 19 + TypeScript 7 (modo `strict`)
+- React Router 8 (modo data router: `createBrowserRouter`)
+- Tailwind CSS 4 (plugin `@tailwindcss/vite`); tokens em `src/styles/index.css`
+- shadcn/ui (estilo `radix-nova`, primitivos do pacote unificado `radix-ui`), componentes em `src/components/ui` adaptados aos tokens
+- Ícones: `lucide-react` · Toasts: `sonner` · Fonte: Geist (auto-hospedada via `@fontsource-variable/geist`)
+- Merge de classes: pacote `cn` (do projeto shadcn; substitui `clsx` + `tailwind-merge`)
+- Vitest 5 + Testing Library + jsdom
+- oxlint (linter padrão do template oficial do Vite) e Prettier
+- Alias de importação `@/` → `src/`
+
+### Comandos
+
+```bash
+npm install          # instalar dependências
+cp .env.example .env.local   # configurar variáveis (quando o Supabase existir)
+npm run dev          # servidor de desenvolvimento
+npm run check        # lint + typecheck + testes + formatação
+npm run build        # build de produção em dist/
+```
+
+### Estrutura
+
+```
+src/
+  app/        # App, provedores globais, definição de rotas e testes de rotas
+  components/ui/  # componentes base (shadcn/ui adaptado)
+  lib/finance/    # moeda (centavos) e datas — funções puras e testadas
+  routes/     # componentes de rota (páginas); routes/dev só existe em desenvolvimento
+  styles/     # CSS global e tokens
+  test/       # configuração dos testes
+```
+
+### Design system
+
+- **Catálogo:** `npm run dev` e acesse `/dev/componentes`. A rota existe só em desenvolvimento e não entra no build de produção.
+- **Cores:** use tokens semânticos (`text-income`, `text-expense`, `text-pending`, `text-transfer`, `bg-primary` etc.), nunca hex soltos.
+- **Contraste:** o verde `#16876C` e o vermelho `#E45B5B` da paleta **não** atingem 4,5:1 como texto pequeno. Por isso, texto usa `green-700`/`red-700` (tokens `income`/`expense`), e as cores originais ficam para preenchimentos, gráficos e ícones (`*-strong`).
+- **Âmbar (pendente)** foi adicionado à paleta para distinguir pendência de despesa e de erro.
+- **Status** sempre com texto (e ícone quando útil), nunca só cor: `<Badge variant="income|expense|pending|transfer">`.
+- **Valores:** classe `numeric` (algarismos tabulares) e alinhamento à direita em tabelas.
+- **Movimento:** tokens `--duration-*` e `--ease-*`, transições com propriedades nomeadas (nunca `transition-all`); `prefers-reduced-motion` é respeitado globalmente.
+- **Tema escuro:** fora do escopo atual.
+- **Adicionar componentes:** `npx shadcn@latest add <nome>` e, depois, adaptar aos tokens (idioma pt-BR, alturas, cores).
+
+### Moeda e datas (`src/lib/finance`)
+
+**Moeda — `money.ts`**
+- Todo valor é `Cents`: inteiro em centavos (no banco: `BIGINT`). Nunca usar float para dinheiro.
+- `formatBRL(cents)` → `R$ 1.234,56` (sem divisão por 100: a string decimal exata é enviada ao `Intl`).
+- `parseBRL(texto)` lê o padrão brasileiro (`1.234,56`, `1234`, `R$ 12,30`) e **rejeita** formatos ambíguos (`12.5`) e mais de 2 casas decimais, em vez de arredondar. Mensagens prontas em `parseBRLErrorMessages`.
+- `splitCents(total, n)` divide em parcelas cuja soma é exatamente o total (R$ 100,00 / 3 = 33,34 + 33,33 + 33,33).
+
+**Datas — `dates.ts`**
+- Competência, vencimento e pagamento são **datas de calendário** `AAAA-MM-DD` (coluna `date`), sem horário nem fuso.
+- Instantes (criação, auditoria) são `timestamptz`.
+- "Hoje" depende do fuso: use `todayInTimeZone()` (padrão `America/Sao_Paulo`), nunca `toISOString().slice(0, 10)`, que usa UTC e erra o dia à noite.
+- `addMonths` ajusta para o último dia do mês (31/01 + 1 mês = 28/02). Em recorrências, calcule sempre a partir da data original.
+- Situação de pendentes (`getDueStatus`): **Vence hoje** no dia do vencimento, **Vencida** a partir do dia seguinte, **A vencer** antes. A virada do dia segue o fuso do usuário.

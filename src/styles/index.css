@@ -1,0 +1,206 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+
+/*
+ * DESIGN TOKENS — fonte única de cores, tipografia, raios, elevação e movimento.
+ * Não criar cores soltas em componentes: adicionar aqui, com motivo.
+ *
+ * Paleta provisória (README §8). Contraste medido (WCAG 2.1) sobre branco / fundo #F2F5F8:
+ *   navy-900  #102A43  14.64 / 13.38  texto principal, ação primária
+ *   navy-600  #486581   6.08 /  5.56  texto secundário, foco
+ *   navy-500  #627D98   4.28 /  3.91  bordas de campos (UI ≥ 3:1)
+ *   green-600 #16876C   4.45 /  4.07  preenchimentos, gráficos, ícones — NÃO usar como texto pequeno
+ *   green-700 #0F6E57   6.20 /  5.66  texto de receita/sucesso
+ *   red-500   #E45B5B   3.53 /  3.23  preenchimentos, gráficos, ícones — NÃO usar como texto pequeno
+ *   red-700   #C03A3A   5.37 /  4.91  texto de despesa/erro, botão destrutivo
+ *   amber-700 #8D5B0C   5.78 /  5.28  texto de pendência/atenção
+ * Âmbar foi adicionado porque "pendente" precisa ser distinto de despesa e de erro (CLAUDE.md §5.5).
+ *
+ * Tema escuro: fora do escopo atual. Variantes `dark:` dos componentes ficam inativas.
+ */
+
+@theme {
+  /* Escala da marca (gera utilitários como bg-navy-900) */
+  --color-navy-900: #102a43;
+  --color-navy-800: #243b53;
+  --color-navy-700: #334e68;
+  --color-navy-600: #486581;
+  --color-navy-500: #627d98;
+  --color-navy-200: #bcccdc;
+  --color-navy-100: #d9e2ec;
+  --color-navy-50: #e8eef4;
+  --color-canvas: #f2f5f8;
+
+  --color-green-600: #16876c;
+  --color-green-700: #0f6e57;
+  --color-green-50: #e3f4ee;
+
+  --color-red-500: #e45b5b;
+  --color-red-700: #c03a3a;
+  --color-red-50: #fdecec;
+
+  --color-amber-500: #d69e2e;
+  --color-amber-700: #8d5b0c;
+  --color-amber-50: #fdf3e1;
+
+  /* Tipografia */
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* Movimento — curto e funcional (referência: transitions.dev) */
+  --duration-instant: 80ms;
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --ease-out-quick: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quick: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Elevação — sombras discretas com tom azul-marinho, sem brilho */
+  --shadow-xs: 0 1px 2px 0 rgb(16 42 67 / 0.06);
+  --shadow-sm: 0 1px 3px 0 rgb(16 42 67 / 0.08), 0 1px 2px -1px rgb(16 42 67 / 0.06);
+  --shadow-md: 0 4px 12px -2px rgb(16 42 67 / 0.1), 0 2px 4px -2px rgb(16 42 67 / 0.06);
+  --shadow-lg: 0 12px 32px -8px rgb(16 42 67 / 0.18), 0 4px 8px -4px rgb(16 42 67 / 0.08);
+}
+
+@custom-variant dark (&:is(.dark *));
+
+/* Tokens semânticos mapeados para utilitários (bg-primary, text-income etc.) */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Semântica financeira: cada uma tem texto (contraste AA), fundo suave e cor de marca */
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-income-strong: var(--income-strong);
+  --color-expense: var(--expense);
+  --color-expense-soft: var(--expense-soft);
+  --color-expense-strong: var(--expense-strong);
+  --color-pending: var(--pending);
+  --color-pending-soft: var(--pending-soft);
+  --color-pending-strong: var(--pending-strong);
+  --color-transfer: var(--transfer);
+  --color-transfer-soft: var(--transfer-soft);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Raios contidos: a interface não deve parecer "arredondada em tudo" */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.5);
+  --radius-4xl: calc(var(--radius) * 3);
+}
+
+:root {
+  --radius: 0.5rem;
+
+  --background: var(--color-canvas);
+  --foreground: var(--color-navy-900);
+  --card: #ffffff;
+  --card-foreground: var(--color-navy-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-navy-900);
+
+  --primary: var(--color-navy-900);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-navy-50);
+  --secondary-foreground: var(--color-navy-900);
+  --muted: var(--color-navy-50);
+  --muted-foreground: var(--color-navy-600);
+  --accent: var(--color-navy-50);
+  --accent-foreground: var(--color-navy-900);
+  --destructive: var(--color-red-700);
+
+  --border: var(--color-navy-100);
+  --input: var(--color-navy-500);
+  --ring: var(--color-navy-600);
+
+  --income: var(--color-green-700);
+  --income-soft: var(--color-green-50);
+  --income-strong: var(--color-green-600);
+  --expense: var(--color-red-700);
+  --expense-soft: var(--color-red-50);
+  --expense-strong: var(--color-red-500);
+  --pending: var(--color-amber-700);
+  --pending-soft: var(--color-amber-50);
+  --pending-strong: var(--color-amber-500);
+  --transfer: var(--color-navy-600);
+  --transfer-soft: var(--color-navy-50);
+
+  --chart-1: var(--color-navy-900);
+  --chart-2: var(--color-green-600);
+  --chart-3: var(--color-red-500);
+  --chart-4: var(--color-amber-500);
+  --chart-5: var(--color-navy-500);
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--color-navy-900);
+  --sidebar-primary: var(--color-navy-900);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--color-navy-50);
+  --sidebar-accent-foreground: var(--color-navy-900);
+  --sidebar-border: var(--color-navy-100);
+  --sidebar-ring: var(--color-navy-600);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Valores monetários e tabelas: algarismos de largura fixa para alinhar colunas */
+@utility numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Respeitar redução de movimento em toda a aplicação */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
