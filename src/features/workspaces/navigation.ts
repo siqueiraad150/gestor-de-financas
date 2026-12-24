@@ -1,4 +1,4 @@
-import { LayoutDashboard, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Landmark, type LucideIcon } from 'lucide-react'
 import type { WorkspaceKind } from '@/features/workspaces/types'
 
 export interface ModuleNavItem {
@@ -8,11 +8,23 @@ export interface ModuleNavItem {
   icon: LucideIcon
 }
 
+/** Nomes de módulos que mudam conforme o ambiente (CLAUDE.md §4). */
+export const moduleLabels: Record<WorkspaceKind, { accounts: string }> = {
+  personal: { accounts: 'Contas e carteiras' },
+  mei: { accounts: 'Contas e caixas' },
+}
+
 /**
  * Módulos por ambiente. Lista SOMENTE o que já está implementado (CLAUDE.md: sem links quebrados).
  * Novos módulos (Movimentações, Contas a pagar, Recebimentos etc.) entram aqui quando prontos.
  */
 export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
-  personal: [{ label: 'Visão geral', path: '', icon: LayoutDashboard }],
-  mei: [{ label: 'Visão geral', path: '', icon: LayoutDashboard }],
+  personal: [
+    { label: 'Visão geral', path: '', icon: LayoutDashboard },
+    { label: moduleLabels.personal.accounts, path: 'contas', icon: Landmark },
+  ],
+  mei: [
+    { label: 'Visão geral', path: '', icon: LayoutDashboard },
+    { label: moduleLabels.mei.accounts, path: 'contas', icon: Landmark },
+  ],
 }

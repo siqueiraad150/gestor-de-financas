@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { vi } from 'vitest'
+import type { AccountRow } from '@/features/accounts/types'
 import type { Workspace, WorkspaceKind } from '@/features/workspaces/types'
 
 /**
@@ -15,6 +16,13 @@ export const fakeState = {
   signUpReturnsSession: true,
   validTokenHash: 'token-valido',
   updateUserError: null as { code: string } | null,
+  accounts: [] as AccountRow[],
+  /** Saldos calculados pelo banco (view account_balances); sem entrada = saldo inicial. */
+  balances: {} as Record<string, { current: number; projected: number }>,
+  accountsLoadError: false,
+  accountWriteError: null as { code: string } | null,
+  /** Simula o RLS filtrando o update (0 linhas afetadas, sem erro). */
+  updateMatchesNothing: false,
 }
 
 const listeners = new Set<AuthListener>()
@@ -52,6 +60,136 @@ export function makeWorkspace(kind: WorkspaceKind, id = `ws-${kind}`): Workspace
 function setSession(session: Session | null) {
   fakeState.session = session
   for (const listener of listeners) listener(session ? 'SIGNED_IN' : 'SIGNED_OUT', session)
+}
+
+type Row = Record<string, unknown>
+type Result = { data: unknown; error: { code?: string; message?: string } | null }
+
+let accountSeq = 0
+
+export function makeAccount(overrides: Partial<AccountRow> = {}): AccountRow {
+  accountSeq += 1
+  return {
+    id: `acc-${accountSeq}`,
+    workspace_id: 'ws-personal',
+    name: `Conta ${accountSeq}`,
+    kind: 'checking',
+    initial_balance_cents: 0,
+    archived_at: null,
+    created_at: '2026-12-24T00:00:00Z',
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
+  }
+}
+
+function balanceRows(): Row[] {
+  return fakeState.accounts.map((a) => ({
+    account_id: a.id,
+    workspace_id: a.workspace_id,
+    current_balance_cents: fakeState.balances[a.id]?.current ?? a.initial_balance_cents,
+    projected_balance_cents: fakeState.balances[a.id]?.projected ?? a.initial_balance_cents,
+  }))
+}
+
+function hasActiveNameConflict(workspaceId: string, name: string, exceptId?: string) {
+  return fakeState.accounts.some(
+    (a) =>
+      a.id !== exceptId &&
+      a.workspace_id === workspaceId &&
+      a.archived_at === null &&
+      a.name.toLowerCase() === name.toLowerCase(),
+  )
+}
+
+/**
+ * Construtor de consultas em memória (subconjunto do PostgREST usado pelo app):
+ * select/eq/is/order, insert e update(...).eq(...).select().
+ */
+function query(table: string) {
+  const filters: Array<(row: Row) => boolean> = []
+  let operation: 'select' | 'insert' | 'update' = 'select'
+  let payload: Row = {}
+  let orderBy: string | null = null
+
+  function execute(): Result {
+    if (table === 'workspaces') {
+      return fakeState.listError
+        ? { data: null, error: { message: 'falha' } }
+        : { data: [...fakeState.workspaces], error: null }
+    }
+
+    if (table === 'account_balances') {
+      if (fakeState.accountsLoadError) return { data: null, error: { message: 'falha' } }
+      return { data: balanceRows().filter((r) => filters.every((f) => f(r))), error: null }
+    }
+
+    if (table === 'accounts') {
+      if (operation === 'select') {
+        if (fakeState.accountsLoadError) return { data: null, error: { message: 'falha' } }
+        const rows = (fakeState.accounts as unknown as Row[]).filter((r) =>
+          filters.every((f) => f(r)),
+        )
+        if (orderBy) rows.sort((a, b) => String(a[orderBy!]).localeCompare(String(b[orderBy!])))
+        return { data: rows.map((r) => ({ ...r })), error: null }
+      }
+      if (fakeState.accountWriteError) return { data: null, error: fakeState.accountWriteError }
+
+      if (operation === 'insert') {
+        const row = makeAccount(payload as Partial<AccountRow>)
+        if (hasActiveNameConflict(row.workspace_id, row.name)) {
+          return { data: null, error: { code: '23505' } }
+        }
+        fakeState.accounts.push(row)
+        return { data: null, error: null }
+      }
+
+      // update
+      if (fakeState.updateMatchesNothing) return { data: [], error: null }
+      const targets = fakeState.accounts.filter((r) => filters.every((f) => f(r as unknown as Row)))
+      for (const target of targets) {
+        const next = { ...target, ...payload } as AccountRow
+        if (
+          next.archived_at === null &&
+          hasActiveNameConflict(next.workspace_id, next.name, next.id)
+        ) {
+          return { data: null, error: { code: '23505' } }
+        }
+        Object.assign(target, payload)
+      }
+      return { data: targets.map((t) => ({ id: t.id })), error: null }
+    }
+
+    return { data: null, error: { message: `tabela não simulada: ${table}` } }
+  }
+
+  const builder = {
+    select: () => builder,
+    eq: (column: string, value: unknown) => {
+      filters.push((row) => row[column] === value)
+      return builder
+    },
+    is: (column: string, value: unknown) => {
+      filters.push((row) => row[column] === value)
+      return builder
+    },
+    order: (column: string) => {
+      orderBy = column
+      return builder
+    },
+    insert: (row: Row) => {
+      operation = 'insert'
+      payload = row
+      return builder
+    },
+    update: (changes: Row) => {
+      operation = 'update'
+      payload = changes
+      return builder
+    },
+    then: <T>(resolve: (value: Result) => T, reject?: (reason: unknown) => T) =>
+      Promise.resolve().then(execute).then(resolve, reject),
+  }
+  return builder
 }
 
 export const fakeSupabase = {
@@ -92,14 +230,7 @@ export const fakeSupabase = {
       return { error: null }
     }),
   },
-  from: vi.fn(() => ({
-    select: () => ({
-      is: async () =>
-        fakeState.listError
-          ? { data: null, error: { message: 'falha' } }
-          : { data: [...fakeState.workspaces], error: null },
-    }),
-  })),
+  from: vi.fn((table: string) => query(table)),
   rpc: vi.fn(async (_fn: string, args: { p_kind: WorkspaceKind; p_name: string }) => {
     if (fakeState.workspaces.some((w) => w.kind === args.p_kind)) {
       return { data: null, error: { code: '23505' } }
@@ -118,6 +249,12 @@ export function resetFakeSupabase() {
   fakeState.signUpReturnsSession = true
   fakeState.validTokenHash = 'token-valido'
   fakeState.updateUserError = null
+  fakeState.accounts = []
+  fakeState.balances = {}
+  fakeState.accountsLoadError = false
+  fakeState.accountWriteError = null
+  fakeState.updateMatchesNothing = false
+  accountSeq = 0
   listeners.clear()
   vi.clearAllMocks()
 }

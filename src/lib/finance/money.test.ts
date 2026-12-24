@@ -4,6 +4,7 @@ import {
   addCents,
   centsToDecimalString,
   formatBRL,
+  formatCentsForInput,
   MoneyError,
   negateCents,
   parseBRL,
@@ -160,6 +161,23 @@ describe('parseBRL', () => {
   it('ida e volta: formatar e ler de novo preserva o valor', () => {
     for (const cents of [0, 1, 99, 100, 123456, 100000000, Number.MAX_SAFE_INTEGER]) {
       expect(parseBRL(formatBRL(toCents(cents)))).toEqual({ ok: true, value: cents })
+    }
+  })
+})
+
+describe('formatCentsForInput (preencher campo de edição)', () => {
+  it('formata sem "R$", com milhar e duas casas', () => {
+    expect(formatCentsForInput(toCents(123456))).toBe('1.234,56')
+    expect(formatCentsForInput(toCents(0))).toBe('0,00')
+    expect(formatCentsForInput(toCents(-5))).toBe('-0,05')
+  })
+
+  it('o texto gerado é lido de volta pelo parseBRL sem perda', () => {
+    for (const cents of [0, 1, -1, 99, 123456, -500000, 1000000000000]) {
+      expect(parseBRL(formatCentsForInput(toCents(cents)), { allowNegative: true })).toEqual({
+        ok: true,
+        value: cents,
+      })
     }
   })
 })

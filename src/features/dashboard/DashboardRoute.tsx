@@ -1,13 +1,23 @@
+import { Link } from 'react-router'
 import { ReceiptText } from 'lucide-react'
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { formatYearMonthBR, todayInTimeZone, yearMonthOf } from '@/lib/finance/dates'
 import { useCurrentWorkspace } from '@/features/workspaces/currentWorkspace'
+import { moduleLabels } from '@/features/workspaces/navigation'
 import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 
 const emptyCopy = {
   personal:
-    'O cadastro de contas e movimentações será liberado nas próximas atualizações. Quando estiver disponível, seu saldo, receitas e despesas aparecerão aqui.',
-  mei: 'O registro de recebimentos e despesas do MEI será liberado nas próximas atualizações. Quando estiver disponível, o faturamento e os resultados do mês aparecerão aqui.',
+    'O lançamento de receitas e despesas será liberado na próxima atualização. Enquanto isso, cadastre suas contas e carteiras com o saldo atual de cada uma.',
+  mei: 'O registro de recebimentos e despesas do MEI será liberado na próxima atualização. Enquanto isso, cadastre as contas e caixas do negócio com o saldo atual de cada uma.',
 } as const
 
 export function DashboardRoute() {
@@ -31,6 +41,13 @@ export function DashboardRoute() {
           <EmptyTitle>Nenhuma movimentação registrada</EmptyTitle>
           <EmptyDescription>{emptyCopy[workspace.kind]}</EmptyDescription>
         </EmptyHeader>
+        <EmptyContent>
+          <Button asChild variant="outline">
+            <Link to={`/app/${workspace.id}/contas`}>
+              Ir para {moduleLabels[workspace.kind].accounts}
+            </Link>
+          </Button>
+        </EmptyContent>
       </Empty>
     </>
   )

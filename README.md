@@ -399,3 +399,13 @@ Regras garantidas pelo banco (testadas em `supabase/tests/rls/003_finance.sql`):
 1. Configurar SMTP próprio (por exemplo Resend, Postmark ou SES). O e-mail padrão do Supabase só entrega para membros da equipe, no máximo 2 por hora.
 2. Ligar a confirmação de e-mail.
 3. Definir Site URL e Redirect URLs com o domínio da Vercel.
+
+### Contas e carteiras (Fase 2, etapa 2.2)
+
+Rota `/app/:workspaceId/contas` ("Contas e carteiras" no Pessoal, "Contas e caixas" no MEI), em `src/features/accounts`:
+
+- Lista com saldo atual (só pagos) e saldo previsto (inclui pendentes), calculados no banco pela view `account_balances`; totais somam só contas ativas (`summary.ts`).
+- Criar e editar em diálogo; saldo inicial em pt-BR, negativo permitido, limite de R$ 100 bilhões (`MAX_AMOUNT_CENTS`, igual ao banco).
+- Arquivar com confirmação (avisa se ainda há saldo) e reativar; nada é excluído.
+- Estados de carregamento, vazio e erro com "Tentar novamente". No celular, o saldo previsto aparece abaixo do atual.
+- Update filtrado pelo RLS (0 linhas, sem erro) é tratado como falta de permissão, sem sucesso falso.

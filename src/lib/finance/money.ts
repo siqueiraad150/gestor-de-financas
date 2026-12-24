@@ -26,6 +26,12 @@ export function toCents(value: number): Cents {
 
 export const ZERO_CENTS = toCents(0)
 
+/**
+ * Maior valor aceito em um lançamento ou saldo inicial: R$ 100 bilhões.
+ * Espelha as constraints do banco (migration 20261224130000_finance_core.sql).
+ */
+export const MAX_AMOUNT_CENTS = toCents(10_000_000_000_000)
+
 export function addCents(a: Cents, b: Cents): Cents {
   return toCents(a + b)
 }
@@ -112,6 +118,19 @@ export function formatBRL(cents: Cents, options: FormatBRLOptions = {}): string 
   const decimal = centsToDecimalString(cents)
   // Intl aceita string decimal e formata sem converter para float (ECMA-402, NumberFormat v3).
   return getFormatter(options.signDisplay ?? 'auto').format(decimal)
+}
+
+const inputFormatter = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+/**
+ * Valor para preencher um campo de edição: 123456 → "1.234,56", -5 → "-0,05".
+ * Sem "R$"; o resultado é aceito de volta por `parseBRL`.
+ */
+export function formatCentsForInput(cents: Cents): string {
+  return inputFormatter.format(centsToDecimalString(cents)).replace(/\u2212/g, '-')
 }
 
 // ---------------------------------------------------------------------------
