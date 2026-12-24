@@ -1,4 +1,4 @@
-import { LayoutDashboard, Landmark, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, Landmark, type LucideIcon } from 'lucide-react'
 import type { WorkspaceKind } from '@/features/workspaces/types'
 
 export interface ModuleNavItem {
@@ -16,15 +16,17 @@ export const moduleLabels: Record<WorkspaceKind, { accounts: string }> = {
 
 /**
  * Módulos por ambiente. Lista SOMENTE o que já está implementado (CLAUDE.md: sem links quebrados).
- * Novos módulos (Movimentações, Contas a pagar, Recebimentos etc.) entram aqui quando prontos.
+ * Novos módulos (Contas a pagar, Recebimentos etc.) entram aqui quando prontos.
  */
 export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
   personal: [
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
+    { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
     { label: moduleLabels.personal.accounts, path: 'contas', icon: Landmark },
   ],
   mei: [
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
+    { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
     { label: moduleLabels.mei.accounts, path: 'contas', icon: Landmark },
   ],
 }

@@ -396,6 +396,8 @@ Primeira vez numa máquina: `npx supabase login` (abre o navegador; usar a conta
 
 Regras garantidas pelo banco (testadas em `supabase/tests/rls/003_finance.sql`): transferência sem categoria e entre contas diferentes; pago exige `paid_on`, pendente não pode ter; conta/categoria do mesmo ambiente (FKs compostas) e categoria do mesmo tipo; conta/categoria arquivada não recebe lançamento novo; cancelada não pode ser alterada; sem `DELETE`; `workspace_id`, `type` e `created_by` imutáveis; viewer só lê. Totais do mês usam `paid_on` (regime de caixa).
 
+**Mês de referência (migration `20261224150000_transactions_reference_date.sql`)**: coluna gerada `reference_on`, que define em que mês a movimentação aparece. Pago → `paid_on`; pendente → `due_on` ou, sem vencimento, `occurred_on`; cancelado → a última data conhecida. Exemplo: aluguel lançado em 28/11, vencendo em 05/12 e pago em 03/12 aparece em dezembro. Enquanto está pendente, aparece no mês do vencimento. Testado em `004_reference_date.sql`.
+
 ### Login e ambientes (etapa 5)
 
 - **Rotas:** `/entrar`, `/cadastro` (públicas) · `/app` (exige login) → último ambiente usado ou primeiro acesso · `/app/ambientes/novo` (escolher/ativar Pessoal e MEI) · `/app/:workspaceId` (visão geral do ambiente).
@@ -420,3 +422,28 @@ Rota `/app/:workspaceId/contas` ("Contas e carteiras" no Pessoal, "Contas e caix
 - Arquivar com confirmação (avisa se ainda há saldo) e reativar; nada é excluído.
 - Estados de carregamento, vazio e erro com "Tentar novamente". No celular, o saldo previsto aparece abaixo do atual.
 - Update filtrado pelo RLS (0 linhas, sem erro) é tratado como falta de permissão, sem sucesso falso.
+
+### Movimentações (Fase 2, etapa 2.3)
+
+Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
+
+- **Mês**: navegação por mês, com o mês no endereço (`?mes=2026-11`; sem parâmetro = mês atual no fuso do ambiente).
+- **Resumo do mês**:
+  - recebido, pago e resultado contam só o realizado, pela data do pagamento;
+  - a receber e a pagar ficam separados;
+  - transferências e cancelados ficam fora (`rules.ts → summarizeMonth`).
+- **Filtros**: tipo, situação e conta. Com filtro de conta, a transferência mostra o efeito naquela conta (+ entrada / − saída).
+- **Lista por dia**:
+  - cada linha tem ícone do tipo, descrição, categoria e conta (ou "Origem → Destino"), situação em texto e valor com sinal;
+  - situação: Recebida/Paga/Realizada, Vence hoje, Vencida, A vencer, Pendente, Cancelada;
+  - a direção não depende só da cor.
+- **Formulário**:
+  - tipo (não muda na edição), valor em pt-BR, descrição, conta, destino (transferência) ou categoria do tipo, data;
+  - "Já foi paga/recebida?" com a data do pagamento, ou vencimento opcional quando pendente;
+  - observações;
+  - validação no cliente (`validation.ts`) e no banco.
+- **Ações**:
+  - marcar como paga/recebida (data de hoje no fuso do ambiente);
+  - editar (fica no histórico);
+  - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
+- **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".

@@ -16,6 +16,7 @@ import {
   isWithin,
   monthRange,
   parseDateBR,
+  formatDayHeaderBR,
   hourInTimeZone,
   todayInTimeZone,
   toIsoDate,
@@ -201,5 +202,12 @@ describe('hourInTimeZone', () => {
     expect(hourInTimeZone(new Date('2026-12-24T02:30:00Z'), 'America/Sao_Paulo')).toBe(23)
     expect(hourInTimeZone(new Date('2026-12-24T12:00:00Z'), 'America/Sao_Paulo')).toBe(9)
     expect(hourInTimeZone(new Date('2026-12-24T00:15:00Z'), 'UTC')).toBe(0)
+  })
+})
+
+describe('formatDayHeaderBR', () => {
+  it('dia da semana, dia e mês por extenso, sem depender do fuso da máquina', () => {
+    expect(formatDayHeaderBR(toIsoDate('2026-12-24'))).toBe('quinta-feira, 24 de dezembro')
+    expect(formatDayHeaderBR(toIsoDate('2027-01-01'))).toBe('sexta-feira, 1 de janeiro')
   })
 })

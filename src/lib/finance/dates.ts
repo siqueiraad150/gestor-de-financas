@@ -144,6 +144,19 @@ export function todayInTimeZone(
   return isoDateInTimeZone(now, timeZone)
 }
 
+const dayHeaderFormatter = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+})
+
+/** Cabeçalho de dia em listas: 2026-12-24 → "quinta-feira, 24 de dezembro". */
+export function formatDayHeaderBR(date: IsoDate): string {
+  const [y, m, d] = toYmd(date)
+  return dayHeaderFormatter.format(new Date(Date.UTC(y, m - 1, d)))
+}
+
 const hourFormatters = new Map<string, Intl.DateTimeFormat>()
 
 /** Hora local (0–23) de um instante no fuso informado. */

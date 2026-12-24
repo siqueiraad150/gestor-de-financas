@@ -14,3 +14,17 @@ afterEach(() => {
   resetFakeSupabase()
   localStorage.clear()
 })
+
+// O jsdom não implementa APIs que o Select do Radix usa ao abrir a lista de opções.
+if (!Element.prototype.hasPointerCapture) {
+  Element.prototype.hasPointerCapture = () => false
+  Element.prototype.releasePointerCapture = () => {}
+}
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {}
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}

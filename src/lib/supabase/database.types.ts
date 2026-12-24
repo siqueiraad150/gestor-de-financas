@@ -177,6 +177,7 @@ export type Database = {
           notes: string | null
           occurred_on: string
           paid_on: string | null
+          reference_on: string | null
           status: Database["public"]["Enums"]["transaction_status"]
           type: Database["public"]["Enums"]["transaction_type"]
           updated_at: string
@@ -197,6 +198,7 @@ export type Database = {
           notes?: string | null
           occurred_on: string
           paid_on?: string | null
+          reference_on?: never
           status?: Database["public"]["Enums"]["transaction_status"]
           type: Database["public"]["Enums"]["transaction_type"]
           updated_at?: string
@@ -216,6 +218,7 @@ export type Database = {
           notes?: string | null
           occurred_on?: string
           paid_on?: string | null
+          reference_on?: never
           status?: Database["public"]["Enums"]["transaction_status"]
           type?: Database["public"]["Enums"]["transaction_type"]
           updated_at?: string

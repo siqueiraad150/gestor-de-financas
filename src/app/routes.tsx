@@ -6,6 +6,7 @@ import { ResetPasswordRoute } from '@/features/auth/routes/ResetPasswordRoute'
 import { SignInRoute } from '@/features/auth/routes/SignInRoute'
 import { SignUpRoute } from '@/features/auth/routes/SignUpRoute'
 import { AccountsRoute } from '@/features/accounts/routes/AccountsRoute'
+import { TransactionsRoute } from '@/features/transactions/routes/TransactionsRoute'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
 import { OnboardingRoute } from '@/features/workspaces/routes/OnboardingRoute'
 import { WorkspaceIndexRedirect } from '@/features/workspaces/routes/WorkspaceIndexRedirect'
@@ -58,6 +59,7 @@ export const routes: RouteObject[] = [
                 element: <WorkspaceLayout />,
                 children: [
                   { index: true, element: <DashboardRoute /> },
+                  { path: 'movimentacoes', element: <TransactionsRoute /> },
                   { path: 'contas', element: <AccountsRoute /> },
                 ],
               },

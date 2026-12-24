@@ -24,8 +24,8 @@ import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 
 const nextStepCopy = {
   personal:
-    'O lançamento de receitas, despesas e transferências chega na próxima atualização. A partir dele, esta tela passa a mostrar o resultado do mês e as contas a pagar.',
-  mei: 'O registro de recebimentos, despesas e transferências do MEI chega na próxima atualização. A partir dele, esta tela passa a mostrar o faturamento e o resultado do mês.',
+    'Registre receitas, despesas e transferências, marque o que já foi pago e acompanhe o que está pendente. O resumo do mês nesta tela chega na próxima atualização.',
+  mei: 'Registre recebimentos, despesas e transferências do MEI, marque o que já foi pago e acompanhe o que está pendente. O resumo do mês nesta tela chega na próxima atualização.',
 } as const
 
 export function DashboardRoute() {
@@ -191,9 +191,15 @@ function ReadyOverview({
             <ListChecks className="size-4.5" aria-hidden="true" />
           </span>
           <h2 id="visao-proxima-etapa" className="mt-4 font-semibold tracking-tight">
-            Próxima etapa: movimentações
+            Lançar movimentações
           </h2>
           <p className="text-muted-foreground mt-2 text-sm">{nextStep}</p>
+          <Button asChild variant="outline" size="sm" className="mt-4">
+            <Link to="movimentacoes">
+              Ir para movimentações
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            </Link>
+          </Button>
         </aside>
       </div>
     </div>

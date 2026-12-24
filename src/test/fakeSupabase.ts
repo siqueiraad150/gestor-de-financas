@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { AccountRow } from '@/features/accounts/types'
+import type { CategoryRow, TransactionRow } from '@/features/transactions/types'
 import type { Workspace, WorkspaceKind } from '@/features/workspaces/types'
 
 /**
@@ -23,6 +24,10 @@ export const fakeState = {
   accountWriteError: null as { code: string } | null,
   /** Simula o RLS filtrando o update (0 linhas afetadas, sem erro). */
   updateMatchesNothing: false,
+  categories: [] as CategoryRow[],
+  transactions: [] as TransactionRow[],
+  transactionsLoadError: false,
+  transactionWriteError: null as { code: string; message?: string } | null,
 }
 
 const listeners = new Set<AuthListener>()
@@ -80,6 +85,59 @@ export function makeAccount(overrides: Partial<AccountRow> = {}): AccountRow {
     updated_at: '2026-12-24T00:00:00Z',
     ...overrides,
   }
+}
+
+let categorySeq = 0
+let transactionSeq = 0
+
+export function makeCategory(overrides: Partial<CategoryRow> = {}): CategoryRow {
+  categorySeq += 1
+  return {
+    id: `cat-${categorySeq}`,
+    workspace_id: 'ws-personal',
+    name: `Categoria ${categorySeq}`,
+    kind: 'expense',
+    archived_at: null,
+    created_at: '2026-12-24T00:00:00Z',
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
+  }
+}
+
+/** Mesma regra da coluna gerada reference_on (migration 20261224150000). */
+function withReference(row: TransactionRow): TransactionRow {
+  const reference_on =
+    row.status === 'paid'
+      ? row.paid_on
+      : row.status === 'pending'
+        ? (row.due_on ?? row.occurred_on)
+        : (row.paid_on ?? row.due_on ?? row.occurred_on)
+  return { ...row, reference_on }
+}
+
+export function makeTransaction(overrides: Partial<TransactionRow> = {}): TransactionRow {
+  transactionSeq += 1
+  return withReference({
+    id: `tx-${transactionSeq}`,
+    workspace_id: 'ws-personal',
+    type: 'expense',
+    status: 'paid',
+    description: `Movimentação ${transactionSeq}`,
+    amount_cents: 1000,
+    account_id: 'acc-1',
+    destination_account_id: null,
+    category_id: null,
+    occurred_on: '2026-12-10',
+    due_on: null,
+    paid_on: '2026-12-10',
+    canceled_at: null,
+    notes: null,
+    created_by: 'user-1',
+    reference_on: null,
+    created_at: `2026-12-24T00:00:${String(transactionSeq).padStart(2, '0')}Z`,
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
+  })
 }
 
 function balanceRows(): Row[] {
@@ -159,6 +217,47 @@ function query(table: string) {
       return { data: targets.map((t) => ({ id: t.id })), error: null }
     }
 
+    if (table === 'categories') {
+      const rows = (fakeState.categories as unknown as Row[]).filter((r) =>
+        filters.every((f) => f(r)),
+      )
+      return { data: rows.map((r) => ({ ...r })), error: null }
+    }
+
+    if (table === 'transactions') {
+      if (operation === 'select') {
+        if (fakeState.transactionsLoadError) return { data: null, error: { message: 'falha' } }
+        const rows = (fakeState.transactions as unknown as Row[]).filter((r) =>
+          filters.every((f) => f(r)),
+        )
+        return { data: rows.map((r) => ({ ...r })), error: null }
+      }
+      if (fakeState.transactionWriteError) {
+        return { data: null, error: fakeState.transactionWriteError }
+      }
+      if (operation === 'insert') {
+        fakeState.transactions.push(makeTransaction(payload as Partial<TransactionRow>))
+        return { data: null, error: null }
+      }
+      if (fakeState.updateMatchesNothing) return { data: [], error: null }
+      const targets = fakeState.transactions.filter((r) =>
+        filters.every((f) => f(r as unknown as Row)),
+      )
+      for (const target of targets) {
+        // Trigger do banco: cancelada é imutável.
+        if (target.status === 'canceled') {
+          return {
+            data: null,
+            error: { code: '55000', message: 'Movimentação cancelada não pode ser alterada.' },
+          }
+        }
+        const next = withReference({ ...target, ...(payload as Partial<TransactionRow>) })
+        if (next.status === 'canceled') next.canceled_at = '2026-12-24T12:00:00Z'
+        Object.assign(target, next)
+      }
+      return { data: targets.map((t) => ({ id: t.id })), error: null }
+    }
+
     return { data: null, error: { message: `tabela não simulada: ${table}` } }
   }
 
@@ -170,6 +269,14 @@ function query(table: string) {
     },
     is: (column: string, value: unknown) => {
       filters.push((row) => row[column] === value)
+      return builder
+    },
+    gte: (column: string, value: string) => {
+      filters.push((row) => String(row[column]) >= value)
+      return builder
+    },
+    lte: (column: string, value: string) => {
+      filters.push((row) => String(row[column]) <= value)
       return builder
     },
     order: (column: string) => {
@@ -254,7 +361,13 @@ export function resetFakeSupabase() {
   fakeState.accountsLoadError = false
   fakeState.accountWriteError = null
   fakeState.updateMatchesNothing = false
+  fakeState.categories = []
+  fakeState.transactions = []
+  fakeState.transactionsLoadError = false
+  fakeState.transactionWriteError = null
   accountSeq = 0
+  categorySeq = 0
+  transactionSeq = 0
   listeners.clear()
   vi.clearAllMocks()
 }

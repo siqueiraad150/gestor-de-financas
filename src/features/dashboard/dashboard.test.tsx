@@ -33,9 +33,11 @@ describe('visão geral', () => {
       expect.stringContaining('Corrente'),
       expect.stringContaining('Poupança'),
     ])
-    expect(
-      screen.getByRole('complementary', { name: 'Próxima etapa: movimentações' }),
-    ).toBeInTheDocument()
+    const next = screen.getByRole('complementary', { name: 'Lançar movimentações' })
+    expect(within(next).getByRole('link', { name: 'Ir para movimentações' })).toHaveAttribute(
+      'href',
+      '/app/ws-personal/movimentacoes',
+    )
   })
 
   it('sem contas, explica o primeiro passo e leva ao cadastro', async () => {
