@@ -6,10 +6,25 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { Brand } from '@/components/shared/BrandMark'
 import { UserMenu } from '@/app/layout/UserMenu'
 import { FormAlert } from '@/features/auth/components/FormAlert'
 import { createWorkspace } from '@/features/workspaces/api'
 import type { WorkspaceKind } from '@/features/workspaces/types'
+
+/** Cor de identidade de cada ambiente nos cartões de escolha. */
+const kindStyles: Record<WorkspaceKind, { chip: string; checked: string; box: string }> = {
+  personal: {
+    chip: 'bg-green-50 text-green-700',
+    checked: 'border-green-600 ring-1 ring-green-600',
+    box: 'border-green-600 bg-green-600',
+  },
+  mei: {
+    chip: 'bg-ocean-50 text-ocean-600',
+    checked: 'border-ocean-600 ring-1 ring-ocean-600',
+    box: 'border-ocean-600 bg-ocean-600',
+  },
+}
 import { useWorkspaces } from '@/features/workspaces/useWorkspaces'
 import { WORKSPACE_KINDS, workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 
@@ -71,7 +86,9 @@ export function OnboardingRoute() {
   if (availableKinds.length === 0) {
     return (
       <OnboardingFrame>
-        <h1 className="text-2xl font-semibold tracking-tight">Seus ambientes já estão ativos</h1>
+        <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
+          Seus ambientes já estão ativos
+        </h1>
         <p className="text-muted-foreground mt-2">Você já usa os ambientes Pessoal e MEI.</p>
         <Button asChild className="mt-6">
           <Link to="/app">Ir para meus ambientes</Link>
@@ -82,7 +99,7 @@ export function OnboardingRoute() {
 
   return (
     <OnboardingFrame>
-      <h1 className="text-2xl font-semibold tracking-tight">
+      <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
         {isFirstAccess ? 'Quais ambientes você quer usar?' : 'Ativar ambiente'}
       </h1>
       <p className="text-muted-foreground mt-2">
@@ -102,7 +119,9 @@ export function OnboardingRoute() {
                   key={kind}
                   className={cn(
                     'bg-card has-focus-visible:ring-ring/40 relative flex cursor-pointer flex-col gap-3 rounded-lg border p-4 transition-[border-color,box-shadow] duration-(--duration-fast) has-focus-visible:ring-3',
-                    checked ? 'border-primary shadow-sm' : 'border-border hover:border-input/60',
+                    checked
+                      ? cn(kindStyles[kind].checked, 'shadow-sm')
+                      : 'border-border hover:border-input/60',
                     active && 'cursor-default opacity-75',
                   )}
                 >
@@ -115,8 +134,13 @@ export function OnboardingRoute() {
                     aria-describedby={`kind-${kind}-description`}
                   />
                   <div className="flex items-center justify-between">
-                    <span className="bg-muted grid size-9 place-items-center rounded-md">
-                      <Icon className="size-4" aria-hidden="true" />
+                    <span
+                      className={cn(
+                        'grid size-10 place-items-center rounded-lg',
+                        kindStyles[kind].chip,
+                      )}
+                    >
+                      <Icon className="size-5" aria-hidden="true" />
                     </span>
                     {active ? (
                       <Badge variant="secondary">Ativo</Badge>
@@ -125,9 +149,7 @@ export function OnboardingRoute() {
                         aria-hidden="true"
                         className={cn(
                           'grid size-5 place-items-center rounded border transition-colors duration-(--duration-fast)',
-                          checked
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-input bg-card',
+                          checked ? cn(kindStyles[kind].box, 'text-white') : 'border-input bg-card',
                         )}
                       >
                         {checked && <Check className="size-3.5" strokeWidth={3} />}
@@ -177,9 +199,10 @@ export function OnboardingRoute() {
 function OnboardingFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-svh">
-      <header className="border-border bg-card border-b">
+      <header className="bg-navy-900 relative isolate text-white">
+        <div aria-hidden="true" className="bg-dots pointer-events-none absolute inset-0 -z-10" />
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3 sm:px-6">
-          <p className="text-sm font-semibold tracking-tight">Gestor Financeiro</p>
+          <Brand />
           <UserMenu />
         </div>
       </header>

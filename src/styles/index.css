@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@import '@fontsource/instrument-serif/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
 
 /*
  * DESIGN TOKENS — fonte única de cores, tipografia, raios, elevação e movimento.
@@ -16,6 +18,8 @@
  *   red-500   #E45B5B   3.53 /  3.23  preenchimentos, gráficos, ícones — NÃO usar como texto pequeno
  *   red-700   #C03A3A   5.37 /  4.91  texto de despesa/erro, botão destrutivo
  *   amber-700 #8D5B0C   5.78 /  5.28  texto de pendência/atenção
+ *   ocean-600 #2A7AA0   4.78 /  4.37  cor do ambiente MEI: preenchimentos e indicadores (texto só ≥ 18px)
+ *   ocean-300 #7FBCD8 e green-300 #74C7AE: só sobre navy-900 (7.03 e 7.34), nunca sobre fundo claro
  * Âmbar foi adicionado porque "pendente" precisa ser distinto de despesa e de erro (CLAUDE.md §5.5).
  *
  * Tema escuro: fora do escopo atual. Variantes `dark:` dos componentes ficam inativas.
@@ -45,9 +49,17 @@
   --color-amber-700: #8d5b0c;
   --color-amber-50: #fdf3e1;
 
+  /* Cor de identidade do ambiente MEI (Pessoal usa o verde da marca) */
+  --color-ocean-600: #2a7aa0;
+  --color-ocean-300: #7fbcd8;
+  --color-ocean-50: #e4f1f7;
+  --color-green-300: #74c7ae;
+
   /* Tipografia */
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
+  /* Títulos de página e números de destaque: serifa editorial, usada com moderação */
+  --font-display: 'Instrument Serif', ui-serif, Georgia, serif;
 
   /* Movimento — curto e funcional (referência: transitions.dev) */
   --duration-instant: 80ms;
@@ -98,6 +110,11 @@
   --color-pending-strong: var(--pending-strong);
   --color-transfer: var(--transfer);
   --color-transfer-soft: var(--transfer-soft);
+
+  /* Identidade do ambiente atual (definida por [data-workspace] no layout) */
+  --color-workspace: var(--workspace);
+  --color-workspace-soft: var(--workspace-soft);
+  --color-workspace-bright: var(--workspace-bright);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -160,6 +177,11 @@
   --transfer: var(--color-navy-600);
   --transfer-soft: var(--color-navy-50);
 
+  --workspace: var(--color-green-600);
+  --workspace-soft: var(--color-green-50);
+  /* Versão clara para uso sobre o azul-marinho (cabeçalho, painéis escuros) */
+  --workspace-bright: var(--color-green-300);
+
   --chart-1: var(--color-navy-900);
   --chart-2: var(--color-green-600);
   --chart-3: var(--color-red-500);
@@ -174,6 +196,12 @@
   --sidebar-accent-foreground: var(--color-navy-900);
   --sidebar-border: var(--color-navy-100);
   --sidebar-ring: var(--color-navy-600);
+}
+
+[data-workspace='mei'] {
+  --workspace: var(--color-ocean-600);
+  --workspace-soft: var(--color-ocean-50);
+  --workspace-bright: var(--color-ocean-300);
 }
 
 @layer base {
@@ -191,6 +219,17 @@
 /* Valores monetários e tabelas: algarismos de largura fixa para alinhar colunas */
 @utility numeric {
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Ícones Lucide com traço único em toda a aplicação (lucide.dev: estilização global por CSS) */
+.lucide {
+  stroke-width: 1.75;
+}
+
+/* Textura de pontos discreta para painéis escuros (sem brilho, sem gradiente) */
+@utility bg-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 /* Respeitar redução de movimento em toda a aplicação */

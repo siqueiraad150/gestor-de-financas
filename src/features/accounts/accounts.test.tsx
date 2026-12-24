@@ -36,7 +36,7 @@ describe('tela de contas', () => {
     const user = userEvent.setup()
     renderApp('/app/ws-personal/contas')
 
-    expect(await screen.findByText('Nenhuma conta cadastrada')).toBeInTheDocument()
+    expect(await screen.findByText('Comece pelas contas que você já usa')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cadastrar primeira conta' }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Nova conta' })
@@ -53,8 +53,7 @@ describe('tela de contas', () => {
       initial_balance_cents: 123456,
     })
 
-    const table = screen.getByRole('table')
-    const row = within(table).getByRole('row', { name: /Nubank/ })
+    const row = screen.getByRole('listitem', { name: 'Nubank' })
     expect(row).toHaveTextContent('Conta corrente')
     expect(row).toHaveTextContent('R$ 1.234,56')
     expect(await screen.findByText('Conta criada')).toBeInTheDocument()
@@ -109,15 +108,17 @@ describe('tela de contas', () => {
     }
     renderApp('/app/ws-personal/contas')
 
-    const totals = await screen.findByText('Saldo atual', { selector: 'dt' })
-    expect(totals.parentElement).toHaveTextContent('R$ 2.000,00')
-    const projected = screen.getByText('Saldo previsto', { selector: 'dt' })
-    expect(projected.parentElement).toHaveTextContent('R$ 1.800,00')
-    expect(projected.parentElement).toHaveTextContent('Inclui o que ainda está pendente')
+    const panel = await screen.findByRole('region', { name: /Saldo atual/ })
+    expect(panel).toHaveTextContent('R$ 2.000,00')
+    expect(panel).toHaveTextContent('Saldo previsto R$ 1.800,00')
+    // Diferença explicada em texto, com sinal (não só por cor)
+    expect(panel).toHaveTextContent('Pendências: -R$ 200,00')
+    // Distribuição do saldo atual entre as contas
+    expect(panel).toHaveTextContent('Corrente75%')
 
-    const row = screen.getByRole('row', { name: /Corrente/ })
+    const row = screen.getByRole('listitem', { name: 'Corrente' })
     expect(row).toHaveTextContent('R$ 1.500,00')
-    expect(row).toHaveTextContent('R$ 1.300,00')
+    expect(row).toHaveTextContent('Previsto R$ 1.300,00')
   })
 
   it('saldo negativo tem sinal de menos e cor de despesa', async () => {
@@ -125,7 +126,7 @@ describe('tela de contas', () => {
     fakeState.accounts = [makeAccount({ name: 'Itaú', initial_balance_cents: -5000 })]
     renderApp('/app/ws-personal/contas')
 
-    const row = await screen.findByRole('row', { name: /Itaú/ })
+    const row = await screen.findByRole('listitem', { name: 'Itaú' })
     const values = within(row).getAllByText('-R$ 50,00')
     expect(values[0]).toHaveClass('text-expense')
   })
@@ -151,7 +152,7 @@ describe('tela de contas', () => {
       name: 'Conta Itaú',
       initial_balance_cents: 123456,
     })
-    expect(screen.getByRole('row', { name: /Conta Itaú/ })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Conta Itaú' })).toBeInTheDocument()
   })
 
   it('não mostra sucesso falso quando o banco não altera nenhuma linha (sem permissão)', async () => {
@@ -190,18 +191,18 @@ describe('tela de contas', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(fakeState.accounts[1].archived_at).not.toBeNull()
-    expect(screen.queryByRole('row', { name: /Antiga/ })).not.toBeInTheDocument()
-    // Arquivada sai dos totais.
-    expect(screen.getByText('Saldo atual', { selector: 'dt' }).parentElement).toHaveTextContent(
-      'R$ 100,00',
+    await waitFor(() =>
+      expect(screen.queryByRole('listitem', { name: 'Antiga' })).not.toBeInTheDocument(),
     )
+    // Arquivada sai dos totais.
+    expect(screen.getByRole('region', { name: /Saldo atual/ })).toHaveTextContent('R$ 100,00')
 
     const toggle = screen.getByRole('button', { name: 'Contas arquivadas (1)' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await user.click(toggle)
     await user.click(await screen.findByRole('button', { name: 'Reativar Antiga' }))
 
-    expect(await screen.findByRole('row', { name: /Antiga/ })).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'Antiga' })).toBeInTheDocument()
     expect(fakeState.accounts[1].archived_at).toBeNull()
     expect(fakeSupabase.from).toHaveBeenCalledWith('accounts')
   })
@@ -217,7 +218,7 @@ describe('tela de contas', () => {
     )
     fakeState.accountsLoadError = false
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    expect(await screen.findByText('Nenhuma conta cadastrada')).toBeInTheDocument()
+    expect(await screen.findByText('Comece pelas contas que você já usa')).toBeInTheDocument()
   })
 
   it('não mostra contas de outro ambiente', async () => {
@@ -227,7 +228,7 @@ describe('tela de contas', () => {
       makeAccount({ name: 'Conta PJ', workspace_id: 'ws-mei' }),
     ]
     renderApp('/app/ws-mei/contas')
-    expect(await screen.findByRole('row', { name: /Conta PJ/ })).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'Conta PJ' })).toBeInTheDocument()
     expect(screen.queryByText('Conta pessoal')).not.toBeInTheDocument()
   })
 })

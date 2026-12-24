@@ -144,6 +144,18 @@ export function todayInTimeZone(
   return isoDateInTimeZone(now, timeZone)
 }
 
+const hourFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Hora local (0–23) de um instante no fuso informado. */
+export function hourInTimeZone(instant: Date, timeZone: string = DEFAULT_TIME_ZONE): number {
+  let formatter = hourFormatters.get(timeZone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' })
+    hourFormatters.set(timeZone, formatter)
+  }
+  return Number(formatter.formatToParts(instant).find((p) => p.type === 'hour')?.value ?? 0)
+}
+
 // ---------------------------------------------------------------------------
 // Aritmética e comparação
 // ---------------------------------------------------------------------------

@@ -22,7 +22,9 @@ describe('primeiro acesso', () => {
     await user.click(screen.getByRole('checkbox', { name: /MEI/ }))
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Visão geral' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /^Visão geral/, level: 1 }),
+    ).toBeInTheDocument()
     expect(fakeSupabase.rpc).toHaveBeenCalledTimes(2)
     expect(fakeSupabase.rpc).toHaveBeenCalledWith('create_workspace', {
       p_kind: 'personal',

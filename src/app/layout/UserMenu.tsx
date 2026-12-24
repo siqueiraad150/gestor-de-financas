@@ -32,12 +32,12 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="hover:bg-muted focus-visible:ring-ring/40 flex items-center gap-2 rounded-lg p-1 text-sm transition-colors duration-(--duration-fast) focus-visible:ring-3 focus-visible:outline-none sm:pr-2.5"
+        className="flex items-center gap-2 rounded-lg p-1 text-sm text-white transition-colors duration-(--duration-fast) hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none aria-expanded:bg-white/10 sm:pr-2.5"
         aria-label={`Conta de ${fullName}`}
       >
         <span
           aria-hidden="true"
-          className="bg-primary text-primary-foreground grid size-7 place-items-center rounded-md text-xs font-semibold"
+          className="bg-workspace-bright text-navy-900 grid size-7 place-items-center rounded-md text-xs font-semibold"
         >
           {initials(fullName)}
         </span>

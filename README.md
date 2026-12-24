@@ -334,6 +334,17 @@ src/
 - **Status** sempre com texto (e ícone quando útil), nunca só cor: `<Badge variant="income|expense|pending|transfer">`.
 - **Valores:** classe `numeric` (algarismos tabulares) e alinhamento à direita em tabelas.
 - **Movimento:** tokens `--duration-*` e `--ease-*`, transições com propriedades nomeadas (nunca `transition-all`); `prefers-reduced-motion` é respeitado globalmente.
+- **Identidade visual:**
+  - Cabeçalho e painéis de destaque em azul-marinho com textura de pontos (`bg-dots`).
+  - Títulos de página em serifa (Instrument Serif, `font-display`). Interface e números em Geist.
+  - Marca provisória: dois círculos, um para cada ambiente (`BrandMark`). O nome do produto fica em `PRODUCT_NAME`.
+- **Cor do ambiente:** `data-workspace` no layout e no `<html>` troca os tokens `workspace`, `workspace-soft` e `workspace-bright`. É verde no Pessoal e oceano (`#2A7AA0`) no MEI. A versão `-bright` serve só sobre o azul-marinho.
+- **Movimento com Motion (`motion/react`):**
+  - Seletor de ambiente e abas com indicador deslizante (`layoutId`).
+  - Linhas que entram e saem com `AnimatePresence`.
+  - Saldos que contam até o valor (`AnimatedMoney`): adaptado do Count Up do React Bits, animando centavos inteiros em pt-BR.
+  - `MotionConfig reducedMotion="user"` vale para toda a aplicação.
+- **Ícones:** Lucide com traço único de 1,75, definido por CSS global.
 - **Tema escuro:** fora do escopo atual.
 - **Adicionar componentes:** `npx shadcn@latest add <nome>` e, depois, adaptar aos tokens (idioma pt-BR, alturas, cores).
 

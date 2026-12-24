@@ -1,10 +1,10 @@
 import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   Archive,
   ArchiveRestore,
   ChevronDown,
   CircleAlert,
-  Landmark,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -12,6 +12,7 @@ import {
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { MoneyValue } from '@/components/shared/MoneyValue'
+import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -19,35 +20,26 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { sumCents } from '@/lib/finance/money'
 import { useCurrentWorkspace } from '@/features/workspaces/currentWorkspace'
 import { moduleLabels } from '@/features/workspaces/navigation'
 import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 import { accountKindInfo } from '@/features/accounts/accountKinds'
 import { setAccountArchived } from '@/features/accounts/api'
 import { AccountFormDialog } from '@/features/accounts/components/AccountFormDialog'
+import { AccountsIllustration } from '@/features/accounts/components/AccountsIllustration'
 import { ArchiveAccountDialog } from '@/features/accounts/components/ArchiveAccountDialog'
+import { BalancePanel } from '@/features/accounts/components/BalancePanel'
 import { summarizeAccounts } from '@/features/accounts/summary'
 import type { Account } from '@/features/accounts/types'
 import { useAccounts } from '@/features/accounts/useAccounts'
 
 type FormState = { open: false } | { open: true; account?: Account }
+
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
+// Entrada/saída de linhas (transitions.dev "List row enter and exit"): curta e sem atraso.
+const rowTransition = { duration: 0.22, ease: [0.23, 1, 0.32, 1] as const }
 
 export function AccountsRoute() {
   const workspace = useCurrentWorkspace()
@@ -56,31 +48,25 @@ export function AccountsRoute() {
   const [archiving, setArchiving] = useState<Account | null>(null)
 
   const openNew = () => setForm({ open: true })
+  const hasAccounts = state.status === 'ready' && state.accounts.length > 0
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-muted-foreground text-sm font-medium">
-            Ambiente {workspaceKindInfo[workspace.kind].label}
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            {moduleLabels[workspace.kind].accounts}
-          </h1>
-          <p className="text-muted-foreground mt-1 max-w-prose">
-            Onde o dinheiro deste ambiente está guardado. Os saldos são calculados a partir das
-            movimentações.
-          </p>
-        </div>
-        {state.status === 'ready' && state.accounts.length > 0 && (
-          <Button onClick={openNew}>
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            Nova conta
-          </Button>
-        )}
-      </header>
+      <PageHeader
+        eyebrow={`Ambiente ${workspaceKindInfo[workspace.kind].label}`}
+        title={moduleLabels[workspace.kind].accounts}
+        description="Onde o dinheiro deste ambiente está guardado. Os saldos são calculados a partir das movimentações."
+        actions={
+          hasAccounts && (
+            <Button size="lg" onClick={openNew}>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Nova conta
+            </Button>
+          )
+        }
+      />
 
-      <div className="mt-6">
+      <div className="mt-8">
         {state.status === 'loading' && <AccountsLoading />}
         {state.status === 'error' && <AccountsError message={state.message} onRetry={retry} />}
         {state.status === 'ready' &&
@@ -124,69 +110,57 @@ function AccountsContent({
   reload: () => Promise<void>
 }) {
   const summary = summarizeAccounts(accounts)
-  const pendingDifference = summary.projectedTotal !== summary.currentTotal
+  const positiveTotal = sumCents(
+    summary.active.filter((a) => a.currentBalance > 0).map((a) => a.currentBalance),
+  )
 
   return (
-    <div className="grid gap-6">
-      <dl className="border-border bg-card grid rounded-lg border sm:grid-cols-2">
-        <div className="p-4 sm:p-5">
-          <dt className="text-muted-foreground text-sm font-medium">Saldo atual</dt>
-          <dd className="mt-1 text-2xl font-semibold tracking-tight">
-            <MoneyValue cents={summary.currentTotal} />
-          </dd>
-          <dd className="text-muted-foreground mt-1 text-xs">
-            Soma das contas ativas, só com valores já pagos e recebidos.
-          </dd>
-        </div>
-        <div className="border-border border-t p-4 sm:border-t-0 sm:border-l sm:p-5">
-          <dt className="text-muted-foreground text-sm font-medium">Saldo previsto</dt>
-          <dd className="mt-1 text-2xl font-semibold tracking-tight">
-            <MoneyValue cents={summary.projectedTotal} />
-          </dd>
-          <dd className="text-muted-foreground mt-1 text-xs">
-            {pendingDifference
-              ? 'Inclui o que ainda está pendente: a receber e a pagar.'
-              : 'Igual ao saldo atual: não há lançamentos pendentes.'}
-          </dd>
-        </div>
-      </dl>
+    <div className="grid gap-8">
+      <BalancePanel summary={summary} />
 
-      {summary.active.length > 0 ? (
-        <section
-          aria-labelledby="contas-ativas"
-          className="border-border bg-card rounded-lg border"
-        >
-          <h2 id="contas-ativas" className="sr-only">
+      <section aria-labelledby="contas-ativas">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 id="contas-ativas" className="text-lg font-semibold tracking-tight">
             Contas ativas
           </h2>
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-4">Conta</TableHead>
-                <TableHead className="text-right">Saldo atual</TableHead>
-                <TableHead className="hidden text-right sm:table-cell">Saldo previsto</TableHead>
-                <TableHead className="w-12 pr-4">
-                  <span className="sr-only">Ações</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <p className="text-muted-foreground text-sm">
+            {summary.active.length} {summary.active.length === 1 ? 'conta' : 'contas'}
+          </p>
+        </div>
+
+        {summary.active.length > 0 ? (
+          <ul className="border-border bg-card divide-border mt-3 divide-y overflow-hidden rounded-xl border shadow-xs">
+            <AnimatePresence initial={false}>
               {summary.active.map((account) => (
-                <AccountRow
+                <motion.li
                   key={account.id}
-                  account={account}
-                  onEdit={() => onEdit(account)}
-                  onArchive={() => onArchive(account)}
-                />
+                  layout="position"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={rowTransition}
+                  aria-label={account.name}
+                >
+                  <AccountRow
+                    account={account}
+                    share={
+                      positiveTotal > 0 && account.currentBalance > 0
+                        ? account.currentBalance / positiveTotal
+                        : null
+                    }
+                    onEdit={() => onEdit(account)}
+                    onArchive={() => onArchive(account)}
+                  />
+                </motion.li>
               ))}
-            </TableBody>
-          </Table>
-        </section>
-      ) : (
-        <p className="text-muted-foreground border-border bg-card rounded-lg border border-dashed p-5 text-sm">
-          Todas as contas estão arquivadas. Reative uma conta abaixo ou crie uma nova.
-        </p>
-      )}
+            </AnimatePresence>
+          </ul>
+        ) : (
+          <p className="text-muted-foreground border-border bg-card mt-3 rounded-xl border border-dashed p-5 text-sm">
+            Todas as contas estão arquivadas. Reative uma conta abaixo ou crie uma nova.
+          </p>
+        )}
+      </section>
 
       {summary.archived.length > 0 && (
         <ArchivedAccounts accounts={summary.archived} reload={reload} />
@@ -195,73 +169,95 @@ function AccountsContent({
   )
 }
 
-function AccountIdentity({ account }: { account: Account }) {
-  const info = accountKindInfo[account.kind]
-  const Icon = info.icon
+function AccountIcon({ account, muted = false }: { account: Account; muted?: boolean }) {
+  const Icon = accountKindInfo[account.kind].icon
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-md">
-        <Icon className="size-4" aria-hidden="true" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-foreground font-medium break-words">{account.name}</p>
-        <p className="text-muted-foreground text-xs">{info.label}</p>
-      </div>
-    </div>
+    <span
+      className={cn(
+        'grid size-10 shrink-0 place-items-center rounded-lg',
+        muted ? 'bg-muted text-muted-foreground' : 'bg-workspace-soft text-workspace',
+      )}
+    >
+      <Icon className="size-5" aria-hidden="true" />
+    </span>
   )
 }
 
 function AccountRow({
   account,
+  share,
   onEdit,
   onArchive,
 }: {
   account: Account
+  /** Fatia do saldo positivo total (0–1), ou null se a conta não tem saldo positivo. */
+  share: number | null
   onEdit: () => void
   onArchive: () => void
 }) {
   const hasPending = account.projectedBalance !== account.currentBalance
 
   return (
-    <TableRow>
-      <TableCell className="py-3 pl-4 whitespace-normal">
-        <AccountIdentity account={account} />
-      </TableCell>
-      <TableCell className="py-3 text-right align-middle">
-        <MoneyValue cents={account.currentBalance} className="font-medium" />
-        {/* No celular, o previsto aparece abaixo do atual (a coluna fica oculta). */}
-        {hasPending && (
-          <p className="text-muted-foreground text-xs sm:hidden">
-            Previsto <MoneyValue cents={account.projectedBalance} />
-          </p>
+    <div className="hover:bg-muted/40 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 px-4 py-4 transition-colors duration-(--duration-fast) sm:px-5">
+      <AccountIcon account={account} />
+
+      <div className="min-w-0">
+        <p className="text-foreground font-medium break-words">{account.name}</p>
+        <p className="text-muted-foreground text-xs">
+          {accountKindInfo[account.kind].label}
+          {share !== null && (
+            <span className="hidden sm:inline"> · {percent.format(share)} do saldo</span>
+          )}
+        </p>
+        {share !== null && (
+          <div
+            className="bg-muted mt-2 hidden h-1 max-w-56 overflow-hidden rounded-full sm:block"
+            aria-hidden="true"
+          >
+            <motion.div
+              className="bg-workspace h-full rounded-full"
+              initial={{ width: 0 }}
+              animate={{ width: `${share * 100}%` }}
+              transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            />
+          </div>
         )}
-      </TableCell>
-      <TableCell className="hidden py-3 text-right sm:table-cell">
-        <MoneyValue
-          cents={account.projectedBalance}
-          className={cn(!hasPending && 'text-muted-foreground')}
-        />
-      </TableCell>
-      <TableCell className="py-3 pr-4 text-right">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`Ações da conta ${account.name}`}>
-              <MoreHorizontal aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onEdit}>
-              <Pencil aria-hidden="true" />
-              Editar
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onArchive}>
-              <Archive aria-hidden="true" />
-              Arquivar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TableCell>
-    </TableRow>
+      </div>
+
+      <div className="text-right">
+        <p className="text-base font-semibold">
+          <span className="sr-only">Saldo atual: </span>
+          <MoneyValue cents={account.currentBalance} />
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {hasPending ? (
+            <>
+              Previsto <MoneyValue cents={account.projectedBalance} />
+            </>
+          ) : (
+            'Sem pendências'
+          )}
+        </p>
+      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={`Ações da conta ${account.name}`}>
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onEdit}>
+            <Pencil aria-hidden="true" />
+            Editar
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onArchive}>
+            <Archive aria-hidden="true" />
+            Arquivar
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }
 
@@ -309,15 +305,25 @@ function ArchivedAccounts({
           Contas arquivadas ({accounts.length})
         </Button>
       </h2>
-      {expanded && (
-        <ul
-          id="lista-contas-arquivadas"
-          className="border-border bg-card divide-border mt-2 divide-y rounded-lg border"
-        >
-          {accounts.map((account) => (
-            <li key={account.id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <AccountIdentity account={account} />
-              <div className="flex shrink-0 items-center gap-3">
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.ul
+            id="lista-contas-arquivadas"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={rowTransition}
+            className="border-border bg-card divide-border mt-2 divide-y overflow-hidden rounded-xl border border-dashed"
+          >
+            {accounts.map((account) => (
+              <li key={account.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
+                <AccountIcon account={account} muted />
+                <div className="min-w-0 flex-1">
+                  <p className="text-muted-foreground font-medium break-words">{account.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {accountKindInfo[account.kind].label} · arquivada
+                  </p>
+                </div>
                 <MoneyValue
                   cents={account.currentBalance}
                   className="text-muted-foreground hidden text-sm sm:inline"
@@ -327,55 +333,73 @@ function ArchivedAccounts({
                   size="sm"
                   disabled={restoringId !== null}
                   aria-busy={restoringId === account.id}
-                  onClick={() => restore(account)}
                   aria-label={`Reativar ${account.name}`}
+                  onClick={() => restore(account)}
                 >
                   <ArchiveRestore data-icon="inline-start" aria-hidden="true" />
                   Reativar
                 </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
     </section>
   )
 }
 
 function AccountsEmpty({ onCreate }: { onCreate: () => void }) {
   return (
-    <Empty className="border-border bg-card border border-dashed py-14">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Landmark />
-        </EmptyMedia>
-        <EmptyTitle>Nenhuma conta cadastrada</EmptyTitle>
-        <EmptyDescription>
-          Cadastre a conta corrente, a poupança, a carteira digital ou o dinheiro em espécie que
-          você usa. Depois disso, as movimentações passam a atualizar os saldos.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button onClick={onCreate}>
+    <section
+      aria-labelledby="contas-vazio"
+      className="border-border bg-card grid items-center gap-8 overflow-hidden rounded-xl border p-6 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto]"
+    >
+      <div className="max-w-md">
+        <h2 id="contas-vazio" className="font-display text-3xl leading-tight tracking-tight">
+          Comece pelas contas que você já usa
+        </h2>
+        <p className="text-muted-foreground mt-3">
+          Cadastre a conta corrente, a poupança, a carteira digital ou o dinheiro em espécie, com o
+          saldo de hoje. Depois disso, cada movimentação atualiza os saldos automaticamente.
+        </p>
+        <ol className="text-muted-foreground mt-5 space-y-2 text-sm">
+          <li className="flex gap-3">
+            <span className="bg-workspace-soft text-foreground grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold">
+              1
+            </span>
+            Dê um nome que você reconheça, como “Nubank” ou “Carteira”.
+          </li>
+          <li className="flex gap-3">
+            <span className="bg-workspace-soft text-foreground grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold">
+              2
+            </span>
+            Informe quanto a conta tem hoje (pode ser negativo).
+          </li>
+        </ol>
+        <Button size="lg" className="mt-6" onClick={onCreate}>
           <Plus data-icon="inline-start" aria-hidden="true" />
           Cadastrar primeira conta
         </Button>
-      </EmptyContent>
-    </Empty>
+      </div>
+      <AccountsIllustration className="mx-auto hidden w-56 sm:block md:w-64" />
+    </section>
   )
 }
 
 function AccountsLoading() {
   return (
-    <div role="status" aria-live="polite" className="grid gap-6">
+    <div role="status" aria-live="polite" className="grid gap-8">
       <span className="sr-only">Carregando contas…</span>
-      <Skeleton className="h-28 rounded-lg" />
-      <div className="border-border bg-card grid gap-4 rounded-lg border p-4">
+      <Skeleton className="bg-navy-900/90 h-52 rounded-xl" />
+      <div className="border-border bg-card grid gap-5 rounded-xl border p-5">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-3">
-            <Skeleton className="size-8 rounded-md" />
-            <Skeleton className="h-4 flex-1" />
-            <Skeleton className="h-4 w-24" />
+          <div key={i} className="flex items-center gap-4">
+            <Skeleton className="size-10 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <Skeleton className="h-5 w-28" />
           </div>
         ))}
       </div>
@@ -387,7 +411,7 @@ function AccountsError({ message, onRetry }: { message: string; onRetry: () => v
   return (
     <div
       role="alert"
-      className="border-border bg-card flex flex-col items-start gap-3 rounded-lg border p-5 sm:flex-row sm:items-center"
+      className="border-border bg-card flex flex-col items-start gap-3 rounded-xl border p-5 sm:flex-row sm:items-center"
     >
       <CircleAlert className="text-expense size-5 shrink-0" aria-hidden="true" />
       <p className="flex-1 text-sm">{message}</p>

@@ -28,7 +28,9 @@ describe('rotas e proteção de acesso', () => {
     fakeState.session = makeSession()
     fakeState.workspaces = [makeWorkspace('personal')]
     const { router } = renderApp('/app')
-    expect(await screen.findByRole('heading', { name: 'Visão geral' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /^Visão geral/, level: 1 }),
+    ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/app/ws-personal')
     const switcher = screen.getByRole('navigation', { name: 'Ambiente' })
     expect(switcher).toHaveTextContent('Pessoal')
@@ -59,7 +61,9 @@ describe('rotas e proteção de acesso', () => {
     fakeState.session = makeSession()
     fakeState.workspaces = [makeWorkspace('personal')]
     renderApp('/entrar')
-    expect(await screen.findByRole('heading', { name: 'Visão geral' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /^Visão geral/, level: 1 }),
+    ).toBeInTheDocument()
   })
 
   it('mostra erro com opção de tentar novamente se os ambientes não carregam', async () => {

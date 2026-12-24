@@ -16,6 +16,7 @@ import {
   isWithin,
   monthRange,
   parseDateBR,
+  hourInTimeZone,
   todayInTimeZone,
   toIsoDate,
   toYearMonth,
@@ -191,5 +192,14 @@ describe('competência mensal', () => {
     expect(isWithin(d('2026-12-31'), range)).toBe(true)
     expect(isWithin(d('2027-01-01'), range)).toBe(false)
     expect(isWithin(d('2026-11-30'), range)).toBe(false)
+  })
+})
+
+describe('hourInTimeZone', () => {
+  it('converte o instante para a hora local do fuso', () => {
+    // 02:30 UTC = 23:30 do dia anterior em São Paulo (UTC-3)
+    expect(hourInTimeZone(new Date('2026-12-24T02:30:00Z'), 'America/Sao_Paulo')).toBe(23)
+    expect(hourInTimeZone(new Date('2026-12-24T12:00:00Z'), 'America/Sao_Paulo')).toBe(9)
+    expect(hourInTimeZone(new Date('2026-12-24T00:15:00Z'), 'UTC')).toBe(0)
   })
 })

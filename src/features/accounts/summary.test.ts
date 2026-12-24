@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toCents } from '@/lib/finance/money'
-import { summarizeAccounts } from '@/features/accounts/summary'
+import { accountDistribution, summarizeAccounts } from '@/features/accounts/summary'
 import type { Account } from '@/features/accounts/types'
 
 function account(name: string, current: number, projected: number, archived = false): Account {
@@ -46,6 +46,44 @@ describe('summarizeAccounts', () => {
       archived: [],
       currentTotal: 0,
       projectedTotal: 0,
+    })
+  })
+})
+
+describe('accountDistribution', () => {
+  it('divide o saldo positivo entre as contas, da maior para a menor', () => {
+    const result = accountDistribution([
+      account('Poupança', 50000, 50000),
+      account('Corrente', 150000, 150000),
+      account('Cartão', -2000, -2000),
+    ])
+    expect(result.items.map((i) => [i.name, i.share])).toEqual([
+      ['Corrente', 0.75],
+      ['Poupança', 0.25],
+    ])
+    expect(result.negativeCount).toBe(1)
+  })
+
+  it('agrupa as menores em "Outras" acima do limite', () => {
+    const result = accountDistribution(
+      [
+        account('A', 400, 400),
+        account('B', 300, 300),
+        account('C', 200, 200),
+        account('D', 60, 60),
+        account('E', 40, 40),
+      ],
+      4,
+    )
+    expect(result.items.map((i) => i.name)).toEqual(['A', 'B', 'C', 'Outras (2)'])
+    expect(result.items[3].balance).toBe(100)
+    expect(result.items.reduce((sum, i) => sum + i.share, 0)).toBeCloseTo(1)
+  })
+
+  it('sem saldo positivo não há distribuição', () => {
+    expect(accountDistribution([account('A', 0, 0), account('B', -10, -10)])).toEqual({
+      items: [],
+      negativeCount: 1,
     })
   })
 })
