@@ -14,6 +14,132 @@ export type Database = {
   }
   public: {
     Tables: {
+      accounts: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          initial_balance_cents: number
+          kind: Database["public"]["Enums"]["account_kind"]
+          name: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          initial_balance_cents?: number
+          kind?: Database["public"]["Enums"]["account_kind"]
+          name: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          initial_balance_cents?: number
+          kind?: Database["public"]["Enums"]["account_kind"]
+          name?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity: string
+          entity_id: string
+          id: number
+          new_data: Json | null
+          old_data: Json | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity: string
+          entity_id: string
+          id?: never
+          new_data?: Json | null
+          old_data?: Json | null
+          workspace_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity?: string
+          entity_id?: string
+          id?: never
+          new_data?: Json | null
+          old_data?: Json | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["category_kind"]
+          name: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          kind: Database["public"]["Enums"]["category_kind"]
+          name: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["category_kind"]
+          name?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -35,6 +161,110 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      transactions: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          canceled_at: string | null
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          destination_account_id: string | null
+          due_on: string | null
+          id: string
+          notes: string | null
+          occurred_on: string
+          paid_on: string | null
+          status: Database["public"]["Enums"]["transaction_status"]
+          type: Database["public"]["Enums"]["transaction_type"]
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          amount_cents: number
+          canceled_at?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description: string
+          destination_account_id?: string | null
+          due_on?: string | null
+          id?: string
+          notes?: string | null
+          occurred_on: string
+          paid_on?: string | null
+          status?: Database["public"]["Enums"]["transaction_status"]
+          type: Database["public"]["Enums"]["transaction_type"]
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          canceled_at?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          destination_account_id?: string | null
+          due_on?: string | null
+          id?: string
+          notes?: string | null
+          occurred_on?: string
+          paid_on?: string | null
+          status?: Database["public"]["Enums"]["transaction_status"]
+          type?: Database["public"]["Enums"]["transaction_type"]
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_account_fk"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "transactions_account_fk"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_category_fk"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_destination_account_fk"
+            columns: ["workspace_id", "destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "transactions_destination_account_fk"
+            columns: ["workspace_id", "destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       workspace_members: {
         Row: {
@@ -117,7 +347,24 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      account_balances: {
+        Row: {
+          account_id: string | null
+          current_balance_cents: number | null
+          projected_balance_cents: number | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "accounts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       create_workspace: {
@@ -145,6 +392,10 @@ export type Database = {
       }
     }
     Enums: {
+      account_kind: "checking" | "savings" | "cash" | "digital_wallet" | "other"
+      category_kind: "income" | "expense"
+      transaction_status: "pending" | "paid" | "canceled"
+      transaction_type: "income" | "expense" | "transfer"
       workspace_kind: "personal" | "mei"
       workspace_role: "owner" | "editor" | "viewer"
     }
@@ -274,6 +525,10 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      account_kind: ["checking", "savings", "cash", "digital_wallet", "other"],
+      category_kind: ["income", "expense"],
+      transaction_status: ["pending", "paid", "canceled"],
+      transaction_type: ["income", "expense", "transfer"],
       workspace_kind: ["personal", "mei"],
       workspace_role: ["owner", "editor", "viewer"],
     },

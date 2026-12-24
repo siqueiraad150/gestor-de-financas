@@ -373,6 +373,18 @@ Primeira vez numa máquina: `npx supabase login` (abre o navegador; usar a conta
 
 **Modelo atual**: `profiles` (criado no cadastro), `workspaces` (`personal`/`mei`, um de cada por dono, exclusão lógica via `archived_at`), `workspace_members` (papel `owner`/`editor`/`viewer`). Escrita de ambientes só pela função `create_workspace`, que usa o usuário autenticado como dono. Aviso esperado do advisor: `create_workspace` é `SECURITY DEFINER` executável por `authenticated` (intencional).
 
+**Financeiro básico (Fase 2, migration `20261224130000_finance_core.sql`)**:
+
+| Objeto | Função |
+|---|---|
+| `accounts` | Contas e carteiras; saldo inicial em centavos (`bigint`); arquivadas, nunca excluídas |
+| `categories` | Receita/despesa por ambiente; padrões criados automaticamente com o ambiente (Pessoal: 2 receitas + 9 despesas; MEI: 3 + 5) |
+| `transactions` | Receita, despesa ou transferência; valor sempre positivo; status `pending`/`paid`/`canceled`; datas `occurred_on` (lançamento), `due_on` (vencimento), `paid_on` (pagamento) |
+| `audit_log` | Histórico antes/depois gravado por trigger (`insert`, `update`, `cancel`, `archive`, `unarchive`); usuários só leem |
+| `account_balances` (view) | `current_balance_cents` (só pagos) e `projected_balance_cents` (pagos + pendentes); canceladas fora |
+
+Regras garantidas pelo banco (testadas em `supabase/tests/rls/003_finance.sql`): transferência sem categoria e entre contas diferentes; pago exige `paid_on`, pendente não pode ter; conta/categoria do mesmo ambiente (FKs compostas) e categoria do mesmo tipo; conta/categoria arquivada não recebe lançamento novo; cancelada não pode ser alterada; sem `DELETE`; `workspace_id`, `type` e `created_by` imutáveis; viewer só lê. Totais do mês usam `paid_on` (regime de caixa).
+
 ### Login e ambientes (etapa 5)
 
 - **Rotas:** `/entrar`, `/cadastro` (públicas) · `/app` (exige login) → último ambiente usado ou primeiro acesso · `/app/ambientes/novo` (escolher/ativar Pessoal e MEI) · `/app/:workspaceId` (visão geral do ambiente).
