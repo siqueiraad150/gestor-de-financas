@@ -285,22 +285,26 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Modelos em pt-BR. Links usam token_hash (funcionam em qualquer aparelho).
+      "template": {
+        "confirmation": {
+          "subject": "Confirme seu e-mail",
+          "content_path": "./supabase/templates/confirmacao-cadastro.html",
+        },
+        "recovery": {
+          "subject": "Redefinir sua senha",
+          "content_path": "./supabase/templates/recuperar-senha.html",
+        },
+      },
 
-      // Uncomment to customize notification email template
-      // "notification": {
-      //   "password_changed": {
-      //     "enabled": true,
-      //     "subject": "Your password has been changed",
-      //     "content_path": "./supabase/templates/password_changed_notification.html"
-      //   }
-      // },
+      // Aviso de segurança quando a senha é alterada.
+      "notification": {
+        "password_changed": {
+          "enabled": true,
+          "subject": "Sua senha foi alterada",
+          "content_path": "./supabase/templates/senha-alterada.html",
+        },
+      },
     },
 
     "sms": {

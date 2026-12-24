@@ -15,6 +15,8 @@ const messages: Record<string, string> = {
   email_address_invalid: 'Este endereço de e-mail não é aceito. Verifique e tente novamente.',
   signup_disabled: 'Novos cadastros estão temporariamente desativados.',
   validation_failed: 'Verifique os dados informados.',
+  same_password: 'A nova senha precisa ser diferente da atual.',
+  otp_expired: 'Este link expirou ou já foi usado. Peça um novo.',
 }
 
 export const GENERIC_AUTH_ERROR = 'Não foi possível concluir agora. Tente novamente.'

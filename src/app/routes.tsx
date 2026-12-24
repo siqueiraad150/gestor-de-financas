@@ -1,5 +1,8 @@
 import type { RouteObject } from 'react-router'
 import { RedirectIfAuthenticated, RequireAuth, RootRedirect } from '@/features/auth/guards'
+import { ConfirmEmailRoute } from '@/features/auth/routes/ConfirmEmailRoute'
+import { ForgotPasswordRoute } from '@/features/auth/routes/ForgotPasswordRoute'
+import { ResetPasswordRoute } from '@/features/auth/routes/ResetPasswordRoute'
 import { SignInRoute } from '@/features/auth/routes/SignInRoute'
 import { SignUpRoute } from '@/features/auth/routes/SignUpRoute'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
@@ -34,8 +37,12 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'entrar', element: <SignInRoute /> },
           { path: 'cadastro', element: <SignUpRoute /> },
+          { path: 'recuperar-senha', element: <ForgotPasswordRoute /> },
         ],
       },
+      // Destinos de links enviados por e-mail: criam a sessão, por isso ficam fora dos guards.
+      { path: 'redefinir-senha', element: <ResetPasswordRoute /> },
+      { path: 'auth/confirmar', element: <ConfirmEmailRoute /> },
       {
         path: 'app',
         element: <RequireAuth />,

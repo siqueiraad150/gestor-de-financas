@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confirme seu e-mail</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background: #f2f5f8;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #102a43;
+    "
+  >
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="background: #f2f5f8; padding: 32px 16px"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="
+              max-width: 520px;
+              background: #ffffff;
+              border: 1px solid #d9e2ec;
+              border-radius: 8px;
+            "
+          >
+            <tr>
+              <td style="padding: 28px 32px 0 32px; font-size: 14px; font-weight: bold">
+                Gestor Financeiro
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 32px 8px 32px">
+                <h1 style="margin: 0 0 12px 0; font-size: 22px; line-height: 1.3">
+                  Confirme seu e-mail
+                </h1>
+                <p style="margin: 0; font-size: 16px; line-height: 1.5; color: #334e68">
+                  Recebemos um cadastro com o endereço {{ .Email }}. Confirme para ativar sua conta.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 32px">
+                <a
+                  href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=email"
+                  style="
+                    display: inline-block;
+                    background: #102a43;
+                    color: #ffffff;
+                    text-decoration: none;
+                    font-size: 16px;
+                    font-weight: bold;
+                    padding: 12px 20px;
+                    border-radius: 6px;
+                  "
+                  >Confirmar e-mail</a
+                >
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="padding: 0 32px 28px 32px; font-size: 14px; line-height: 1.5; color: #486581"
+              >
+                <p style="margin: 0">
+                  O link vale por 1 hora. Se você não criou esta conta, ignore este e-mail.
+                </p>
+                <p style="margin: 16px 0 0 0">
+                  Se o botão não funcionar, copie e cole este endereço no navegador:<br />
+                  <span style="word-break: break-all; color: #334e68"
+                    >{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=email</span
+                  >
+                </p>
+              </td>
+            </tr>
+          </table>
+          <p style="margin: 16px 0 0 0; font-size: 12px; color: #627d98">
+            E-mail automático. Não responda esta mensagem.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

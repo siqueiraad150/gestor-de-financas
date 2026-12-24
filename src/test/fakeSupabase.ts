@@ -13,6 +13,8 @@ export const fakeState = {
   listError: false,
   signInError: null as { code: string } | null,
   signUpReturnsSession: true,
+  validTokenHash: 'token-valido',
+  updateUserError: null as { code: string } | null,
 }
 
 const listeners = new Set<AuthListener>()
@@ -71,6 +73,20 @@ export const fakeSupabase = {
       setSession(session)
       return { data: { session }, error: null }
     }),
+    resetPasswordForEmail: vi.fn(async () => ({ data: {}, error: null })),
+    verifyOtp: vi.fn(async ({ token_hash }: { token_hash: string }) => {
+      if (token_hash !== fakeState.validTokenHash) {
+        return { data: { session: null }, error: { code: 'otp_expired', status: 403 } }
+      }
+      const session = makeSession()
+      setSession(session)
+      return { data: { session }, error: null }
+    }),
+    updateUser: vi.fn(async () =>
+      fakeState.updateUserError
+        ? { data: { user: null }, error: fakeState.updateUserError }
+        : { data: { user: fakeState.session?.user ?? null }, error: null },
+    ),
     signOut: vi.fn(async () => {
       setSession(null)
       return { error: null }
@@ -100,6 +116,8 @@ export function resetFakeSupabase() {
   fakeState.listError = false
   fakeState.signInError = null
   fakeState.signUpReturnsSession = true
+  fakeState.validTokenHash = 'token-valido'
+  fakeState.updateUserError = null
   listeners.clear()
   vi.clearAllMocks()
 }

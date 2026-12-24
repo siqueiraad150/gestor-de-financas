@@ -68,7 +68,15 @@ export function SignInRoute() {
             {errors.email && <FieldError id="signin-email-error">{errors.email}</FieldError>}
           </Field>
           <Field data-invalid={!!errors.password}>
-            <FieldLabel htmlFor="signin-password">Senha</FieldLabel>
+            <div className="flex items-center justify-between gap-3">
+              <FieldLabel htmlFor="signin-password">Senha</FieldLabel>
+              <Link
+                to="/recuperar-senha"
+                className="text-muted-foreground hover:text-foreground text-sm font-medium underline-offset-4 hover:underline"
+              >
+                Esqueci minha senha
+              </Link>
+            </div>
             <PasswordInput
               id="signin-password"
               autoComplete="current-password"
