@@ -13,7 +13,11 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run format:check"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run format:check",
+    "db:push": "supabase db push --remote",
+    "db:test": "node scripts/db-test.mjs",
+    "db:advisors": "supabase db advisors --remote",
+    "db:types": "supabase gen types typescript --remote --schema public > src/lib/supabase/database.types.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -41,6 +45,7 @@
     "oxlint": "^1.98.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",

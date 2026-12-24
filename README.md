@@ -287,7 +287,7 @@ Uma funcionalidade só deve ser considerada concluída quando:
 
 ## 13. Estado atual e desenvolvimento local
 
-> Atualizado em 2026-12-23 — Fase 1: etapas 1 (base do projeto), 2 (design tokens e componentes base) e 3 (utilitários de moeda e datas) concluídas. Ainda não há autenticação, banco nem telas do produto.
+> Atualizado em 2026-12-24 — Fase 1: etapas 1 a 4 concluídas (base, design system, utilitários financeiros, schema inicial com RLS aplicado no projeto **dev**). Ainda não há telas de login/ambientes; produção ainda não recebeu as migrations. Ainda não há autenticação, banco nem telas do produto.
 
 ### Stack instalada
 
@@ -318,6 +318,7 @@ src/
   app/        # App, provedores globais, definição de rotas e testes de rotas
   components/ui/  # componentes base (shadcn/ui adaptado)
   lib/finance/    # moeda (centavos) e datas — funções puras e testadas
+  lib/supabase/   # tipos gerados do banco (npm run db:types)
   routes/     # componentes de rota (páginas); routes/dev só existe em desenvolvimento
   styles/     # CSS global e tokens
   test/       # configuração dos testes
@@ -349,3 +350,24 @@ src/
 - "Hoje" depende do fuso: use `todayInTimeZone()` (padrão `America/Sao_Paulo`), nunca `toISOString().slice(0, 10)`, que usa UTC e erra o dia à noite.
 - `addMonths` ajusta para o último dia do mês (31/01 + 1 mês = 28/02). Em recorrências, calcule sempre a partir da data original.
 - Situação de pendentes (`getDueStatus`): **Vence hoje** no dia do vencimento, **Vencida** a partir do dia seguinte, **A vencer** antes. A virada do dia segue o fuso do usuário.
+
+### Banco de dados (Supabase, sem Docker)
+
+Dois projetos na organização do cliente, ambos em São Paulo (`sa-east-1`):
+
+| Projeto | Ref | Uso |
+|---|---|---|
+| `gestor-financeiro-dev` | `yxtaofqfhmjnesakocqr` | desenvolvimento e testes (o `.env.local` aponta para ele) |
+| `gestor-financeiro` | `htollnxcfnykwvumcogy` | produção — só recebe migrations já testadas no dev |
+
+**Fluxo de mudança no banco**
+
+1. `npx supabase migration new <nome>` → escrever o SQL em `supabase/migrations/` (com bloco de rollback).
+2. `npm run db:push` → aplica no projeto **vinculado** (deve ser o dev).
+3. `npm run db:test` → roda `supabase/tests/rls/*.sql` no dev. O script **se recusa a rodar** se o projeto vinculado não for o dev. Cada teste termina com erro proposital, o que garante rollback: nenhum dado de teste permanece.
+4. `npm run db:advisors` → verificador de segurança do Supabase.
+5. `npm run db:types` → regenera `src/lib/supabase/database.types.ts`.
+
+Primeira vez numa máquina: `npx supabase login` (abre o navegador; usar a conta do cliente) e `npx supabase link --project-ref yxtaofqfhmjnesakocqr`.
+
+**Modelo atual**: `profiles` (criado no cadastro), `workspaces` (`personal`/`mei`, um de cada por dono, exclusão lógica via `archived_at`), `workspace_members` (papel `owner`/`editor`/`viewer`). Escrita de ambientes só pela função `create_workspace`, que usa o usuário autenticado como dono. Aviso esperado do advisor: `create_workspace` é `SECURITY DEFINER` executável por `authenticated` (intencional).
