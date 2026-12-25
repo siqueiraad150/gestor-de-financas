@@ -17,6 +17,9 @@ export type Database = {
       accounts: {
         Row: {
           archived_at: string | null
+          card_closing_day: number | null
+          card_due_day: number | null
+          card_limit_cents: number | null
           created_at: string
           id: string
           initial_balance_cents: number
@@ -28,6 +31,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           archived_at?: string | null
+          card_closing_day?: number | null
+          card_due_day?: number | null
+          card_limit_cents?: number | null
           created_at?: string
           id?: string
           initial_balance_cents?: number
@@ -38,6 +44,9 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          card_closing_day?: number | null
+          card_due_day?: number | null
+          card_limit_cents?: number | null
           created_at?: string
           id?: string
           initial_balance_cents?: number
@@ -287,6 +296,10 @@ export type Database = {
           destination_account_id: string | null
           due_on: string | null
           id: string
+          installment_count: number | null
+          installment_group: string | null
+          installment_number: number | null
+          invoice_on: string | null
           notes: string | null
           occurred_on: string
           paid_on: string | null
@@ -310,6 +323,10 @@ export type Database = {
           destination_account_id?: string | null
           due_on?: string | null
           id?: string
+          installment_count?: number | null
+          installment_group?: string | null
+          installment_number?: number | null
+          invoice_on?: string | null
           notes?: string | null
           occurred_on: string
           paid_on?: string | null
@@ -332,6 +349,10 @@ export type Database = {
           destination_account_id?: string | null
           due_on?: string | null
           id?: string
+          installment_count?: number | null
+          installment_group?: string | null
+          installment_number?: number | null
+          invoice_on?: string | null
           notes?: string | null
           occurred_on?: string
           paid_on?: string | null
@@ -496,6 +517,19 @@ export type Database = {
       }
     }
     Functions: {
+      create_installment_purchase: {
+        Args: {
+          p_account_id: string
+          p_category_id: string
+          p_description: string
+          p_installments: number
+          p_notes?: string
+          p_purchase_on: string
+          p_total_cents: number
+          p_workspace_id: string
+        }
+        Returns: string
+      }
       create_workspace: {
         Args: {
           p_kind: Database["public"]["Enums"]["workspace_kind"]
@@ -535,7 +569,13 @@ export type Database = {
       }
     }
     Enums: {
-      account_kind: "checking" | "savings" | "cash" | "digital_wallet" | "other"
+      account_kind:
+        | "checking"
+        | "savings"
+        | "cash"
+        | "digital_wallet"
+        | "other"
+        | "credit_card"
       category_kind: "income" | "expense"
       recurrence_frequency: "monthly" | "yearly"
       transaction_status: "pending" | "paid" | "canceled"
@@ -669,7 +709,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      account_kind: ["checking", "savings", "cash", "digital_wallet", "other"],
+      account_kind: [
+        "checking",
+        "savings",
+        "cash",
+        "digital_wallet",
+        "other",
+        "credit_card",
+      ],
       category_kind: ["income", "expense"],
       recurrence_frequency: ["monthly", "yearly"],
       transaction_status: ["pending", "paid", "canceled"],

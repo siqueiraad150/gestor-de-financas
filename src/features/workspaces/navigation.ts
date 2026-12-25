@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   ChartColumn,
+  CreditCard,
   LayoutDashboard,
   Landmark,
   Settings,
@@ -30,6 +31,8 @@ export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
     { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
     { label: moduleLabels.personal.accounts, path: 'contas', icon: Landmark },
+    // Só no Pessoal por ora (CLAUDE.md §4); o banco já aceita cartão no MEI.
+    { label: 'Cartões', path: 'cartoes', icon: CreditCard },
     { label: 'Relatórios', path: 'relatorios', icon: ChartColumn },
     { label: 'Configurações', path: 'configuracoes', icon: Settings },
   ],

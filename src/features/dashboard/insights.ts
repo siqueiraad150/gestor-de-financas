@@ -1,6 +1,8 @@
 import { addCents, sumCents, ZERO_CENTS, type Cents } from '@/lib/finance/money'
 import { addDays, type IsoDate } from '@/lib/finance/dates'
 import type { Category, Transaction } from '@/features/transactions/types'
+import type { Account, CardSettings } from '@/features/accounts/types'
+import { cardOverview, type Invoice } from '@/features/cards/invoice'
 
 /** Janela da agenda de vencimentos: hoje + 7 dias. */
 export const DUE_SOON_DAYS = 7
@@ -12,6 +14,47 @@ export interface DueAgenda {
   dueToday: Transaction[]
   /** Pendentes que vencem de amanhã até hoje + DUE_SOON_DAYS. */
   upcoming: Transaction[]
+}
+
+/** Fatura fechada com valor a pagar, para a agenda de vencimentos. */
+export interface InvoiceDue {
+  cardId: string
+  cardName: string
+  invoice: Invoice
+}
+
+export interface InvoiceAgenda {
+  overdue: InvoiceDue[]
+  dueToday: InvoiceDue[]
+  upcoming: InvoiceDue[]
+}
+
+/**
+ * Faturas fechadas ainda a pagar, por urgência (mesma janela das pendências).
+ * Aberta ainda não entra: o valor pode mudar até o fechamento.
+ */
+export function invoiceAgenda(
+  accounts: readonly Account[],
+  cardTransactions: readonly Transaction[],
+  today: IsoDate,
+): InvoiceAgenda {
+  const end = dueWindowEnd(today)
+  const dues: InvoiceDue[] = []
+  for (const a of accounts) {
+    if (!a.card || a.archivedAt) continue
+    const card = a as Account & { card: CardSettings }
+    for (const invoice of cardOverview(card, cardTransactions, today).invoices) {
+      if ((invoice.status === 'closed' || invoice.status === 'overdue') && invoice.remaining > 0) {
+        dues.push({ cardId: a.id, cardName: a.name, invoice })
+      }
+    }
+  }
+  dues.sort((x, y) => (x.invoice.dueOn < y.invoice.dueOn ? -1 : 1))
+  return {
+    overdue: dues.filter((d) => d.invoice.dueOn < today),
+    dueToday: dues.filter((d) => d.invoice.dueOn === today),
+    upcoming: dues.filter((d) => d.invoice.dueOn > today && d.invoice.dueOn <= end),
+  }
 }
 
 /** Último dia da janela da agenda (inclusivo), para a consulta ao banco. */

@@ -15,7 +15,8 @@ import { useAuth } from '@/features/auth/useAuth'
 import { DueAgendaPanel } from '@/features/dashboard/components/DueAgendaPanel'
 import { MonthResultPanel } from '@/features/dashboard/components/MonthResultPanel'
 import { greetingFor } from '@/features/dashboard/greeting'
-import { dueAgenda, expensesByCategory } from '@/features/dashboard/insights'
+import { dueAgenda, expensesByCategory, invoiceAgenda } from '@/features/dashboard/insights'
+import { CardsPanel } from '@/features/dashboard/components/CardsPanel'
 import { useDashboardData, type DashboardData } from '@/features/dashboard/useDashboardData'
 import { AccountsIllustration } from '@/features/accounts/components/AccountsIllustration'
 import { BalancePanel } from '@/features/accounts/components/BalancePanel'
@@ -117,6 +118,7 @@ export function DashboardRoute() {
             today={today}
             monthLabel={month}
             transactionsPath={transactionsPath}
+            cardsPath={`/app/${workspace.id}/cartoes`}
             reload={reload}
           />
         )}
@@ -130,12 +132,14 @@ function ReadyOverview({
   today,
   monthLabel,
   transactionsPath,
+  cardsPath,
   reload,
 }: {
   data: DashboardData
   today: IsoDate
   monthLabel: string
   transactionsPath: string
+  cardsPath: string
   reload: () => Promise<void>
 }) {
   return (
@@ -145,8 +149,10 @@ function ReadyOverview({
         {/* Vencimentos primeiro no DOM: é o mais urgente (leitores de tela e celular). */}
         <DueAgendaPanel
           agenda={dueAgenda(data.pendingDue, today)}
+          invoices={invoiceAgenda(data.accounts, data.cardTransactions, today)}
           today={today}
           transactionsPath={transactionsPath}
+          cardsPath={cardsPath}
           onChanged={reload}
         />
         <MonthResultPanel
@@ -156,6 +162,12 @@ function ReadyOverview({
           transactionsPath={transactionsPath}
         />
       </div>
+      <CardsPanel
+        accounts={data.accounts}
+        cardTransactions={data.cardTransactions}
+        today={today}
+        cardsPath={cardsPath}
+      />
     </div>
   )
 }

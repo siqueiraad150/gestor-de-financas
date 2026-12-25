@@ -34,6 +34,10 @@ export interface Transaction {
   notes: string | null
   /** Recorrência que gerou esta ocorrência (null = lançamento avulso). */
   recurrenceId: string | null
+  /** Cartão: vencimento da fatura da compra, ou da fatura que o pagamento quita. */
+  invoiceOn: IsoDate | null
+  /** Compra parcelada no cartão. */
+  installment: { group: string; number: number; count: number } | null
   createdAt: string
 }
 

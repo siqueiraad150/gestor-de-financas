@@ -28,6 +28,7 @@ import { formatDateBR, isIsoDate, type IsoDate } from '@/lib/finance/dates'
 import { FormAlert } from '@/features/auth/components/FormAlert'
 import type { Account } from '@/features/accounts/types'
 import { EntryBasicsFields } from '@/features/transactions/components/EntryBasicsFields'
+import { entryAccountOptions } from '@/features/transactions/accountOptions'
 import { TRANSACTION_TYPES, transactionTypeInfo } from '@/features/transactions/typeInfo'
 import type { Category, TransactionType } from '@/features/transactions/types'
 import { NOTES_MAX } from '@/features/transactions/validation'
@@ -138,12 +139,10 @@ function RecurrenceForm({
   const [submitting, setSubmitting] = useState(false)
 
   const info = transactionTypeInfo[values.type]
-  const accountOptions = accounts.filter(
-    (a) =>
-      a.archivedAt === null ||
-      a.id === recurrence?.accountId ||
-      a.id === recurrence?.destinationAccountId,
-  )
+  const options = entryAccountOptions(accounts, values.type, [
+    recurrence?.accountId,
+    recurrence?.destinationAccountId,
+  ])
   const categoryOptions = categories.filter(
     (c) =>
       c.kind === (values.type === 'income' ? 'income' : 'expense') &&
@@ -163,6 +162,11 @@ function RecurrenceForm({
       type,
       categoryId: categories.find((c) => c.id === v.categoryId)?.kind === type ? v.categoryId : '',
       destinationAccountId: type === 'transfer' ? v.destinationAccountId : '',
+      // Cartão só serve para despesa.
+      accountId:
+        type !== 'expense' && accounts.find((a) => a.id === v.accountId)?.kind === 'credit_card'
+          ? ''
+          : v.accountId,
     }))
   }
 
@@ -229,7 +233,8 @@ function RecurrenceForm({
           values={values}
           errors={errors}
           onChange={update}
-          accountOptions={accountOptions}
+          accountOptions={options.origin}
+          destinationOptions={options.destination}
           categoryOptions={categoryOptions}
         />
 

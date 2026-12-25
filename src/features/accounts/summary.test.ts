@@ -13,10 +13,22 @@ function account(name: string, current: number, projected: number, archived = fa
     archivedAt: archived ? '2026-12-20T00:00:00Z' : null,
     currentBalance: toCents(current),
     projectedBalance: toCents(projected),
+    card: null,
   }
 }
 
 describe('summarizeAccounts', () => {
+  it('cartões de crédito ficam fora: a dívida da fatura não é dinheiro disponível', () => {
+    const card: Account = {
+      ...account('Nubank', -30000, -30000),
+      kind: 'credit_card',
+      card: { closingDay: 3, dueDay: 10, limit: null },
+    }
+    const summary = summarizeAccounts([account('Corrente', 100000, 100000), card])
+    expect(summary.active.map((a) => a.name)).toEqual(['Corrente'])
+    expect(summary.currentTotal).toBe(100000)
+  })
+
   it('soma saldos atual e previsto só das contas ativas, em ordem alfabética', () => {
     const summary = summarizeAccounts([
       account('Poupança', 50000, 50000),

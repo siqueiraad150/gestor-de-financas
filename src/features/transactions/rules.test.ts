@@ -28,6 +28,8 @@ function tx(overrides: Partial<Transaction> & Pick<Transaction, 'type' | 'amount
     referenceOn: toIsoDate('2026-12-05'),
     notes: null,
     recurrenceId: null,
+    invoiceOn: null,
+    installment: null,
     createdAt: `2026-12-05T10:00:0${seq % 10}Z`,
     ...overrides,
   }
@@ -200,6 +202,8 @@ describe('matchesSearch', () => {
     referenceOn: toIsoDate('2026-12-10'),
     notes: 'referente a novembro',
     recurrenceId: null,
+    invoiceOn: null,
+    installment: null,
     createdAt: '2026-12-10T00:00:00Z',
   }
   const names = { category: 'Contas e serviços', accounts: ['Nubank'] }

@@ -62,7 +62,8 @@ export function sumCents(values: Iterable<Cents>): Cents {
  * Os centavos restantes vão para as primeiras parcelas.
  *
  * Ex.: R$ 100,00 em 3 → [33,34; 33,33; 33,33]. Soma = 100,00.
- * Uso previsto: parcelamento de compras no cartão (sem perder nem criar centavos).
+ * Atenção: o parcelamento do cartão NÃO usa esta função; segue create_installment_purchase
+ * (banco), que põe todo o resto na 1ª parcela.
  */
 export function splitCents(total: Cents, parts: number): Cents[] {
   if (!Number.isSafeInteger(parts) || parts < 1) {

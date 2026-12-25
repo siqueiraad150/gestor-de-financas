@@ -37,6 +37,14 @@ function toAccount(row: AccountRow, balance: BalanceRow | undefined): Account {
     archivedAt: row.archived_at,
     currentBalance: toCents(balance?.current_balance_cents ?? initial),
     projectedBalance: toCents(balance?.projected_balance_cents ?? initial),
+    card:
+      row.kind === 'credit_card' && row.card_closing_day && row.card_due_day
+        ? {
+            closingDay: row.card_closing_day,
+            dueDay: row.card_due_day,
+            limit: row.card_limit_cents === null ? null : toCents(row.card_limit_cents),
+          }
+        : null,
   }
 }
 
@@ -80,6 +88,7 @@ export async function createAccount(
   }
 }
 
+/** Contas comuns. Cartões são editados em Cartões (updateCard). */
 export async function updateAccount(id: string, input: AccountInput): Promise<ApiResult<null>> {
   try {
     const { data, error } = await supabase

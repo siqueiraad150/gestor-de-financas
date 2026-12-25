@@ -32,7 +32,7 @@ import { AccountsIllustration } from '@/features/accounts/components/AccountsIll
 import { ArchiveAccountDialog } from '@/features/accounts/components/ArchiveAccountDialog'
 import { BalancePanel } from '@/features/accounts/components/BalancePanel'
 import { summarizeAccounts } from '@/features/accounts/summary'
-import type { Account } from '@/features/accounts/types'
+import { isCreditCard, type Account } from '@/features/accounts/types'
 import { useAccounts } from '@/features/accounts/useAccounts'
 
 type FormState = { open: false } | { open: true; account?: Account }
@@ -48,7 +48,9 @@ export function AccountsRoute() {
   const [archiving, setArchiving] = useState<Account | null>(null)
 
   const openNew = () => setForm({ open: true })
-  const hasAccounts = state.status === 'ready' && state.accounts.length > 0
+  // Cartões de crédito têm tela própria (Cartões).
+  const accounts = state.status === 'ready' ? state.accounts.filter((a) => !isCreditCard(a)) : []
+  const hasAccounts = accounts.length > 0
 
   return (
     <>
@@ -70,11 +72,11 @@ export function AccountsRoute() {
         {state.status === 'loading' && <AccountsLoading />}
         {state.status === 'error' && <AccountsError message={state.message} onRetry={retry} />}
         {state.status === 'ready' &&
-          (state.accounts.length === 0 ? (
+          (accounts.length === 0 ? (
             <AccountsEmpty onCreate={openNew} />
           ) : (
             <AccountsContent
-              accounts={state.accounts}
+              accounts={accounts}
               onEdit={(account) => setForm({ open: true, account })}
               onArchive={setArchiving}
               reload={reload}

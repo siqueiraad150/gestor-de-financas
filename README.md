@@ -448,6 +448,25 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Cartões e faturas (Fase 3)
+
+Rotas `/app/:workspaceId/cartoes` e `/cartoes/:cardId?fatura=AAAA-MM` (só no ambiente Pessoal, por ora), em `src/features/cards`:
+
+- **Regras** (aprovadas em 2026-12-25):
+  - cartão é uma conta (`kind = 'credit_card'`) com dia de fechamento, de vencimento e limite opcional; saldo inicial sempre zero; saldo negativo = o que se deve;
+  - compra no cartão é despesa, realizada na data da compra (conta nos totais do mês da compra); nunca fica pendente;
+  - compra antes do dia de fechamento entra na fatura que fecha naquele mês; no dia do fechamento ou depois, na seguinte; vencimento menor ou igual ao fechamento cai no mês seguinte;
+  - pagamento da fatura é transferência conta → cartão: não é despesa, então nada conta duas vezes;
+  - pagamento parcial deixa "faltam R$ X" na própria fatura; juros não são calculados (lançar como despesa);
+  - parcelamento de 2 a 48 vezes (formulário até 24): uma parcela por mês a partir da data da compra; o resto dos centavos vai na 1ª (R$ 100,00 em 3x = 33,34 + 33,33 + 33,33);
+  - cancelar compra parcelada cancela todas as parcelas; se a fatura já foi paga, sobra crédito que abate a próxima;
+  - cartão não recebe receita nem é origem de transferência; recorrência no cartão só de despesa;
+  - estorno parcial ainda não existe.
+- **Telas**: lista com fatura aberta, fatura a pagar e limite; página do cartão com navegação entre faturas, total, pago, falta pagar, compras, pagamentos, "Pagar fatura", "Nova compra", editar e arquivar.
+- **Formulário de movimentação**: ao escolher um cartão, some o "Já foi paga?", aparece a fatura em que a compra cai e a opção "Parcelas".
+- **Visão geral**: o saldo soma só contas de dinheiro; faturas fechadas a pagar entram em Vencimentos (com link "Pagar"); painel "Cartões" com fatura aberta, a pagar e limite disponível. Limitação: o "saldo previsto" ainda não desconta faturas a pagar.
+- **Banco** (migrations `20261226100000` e `20261226100100`): colunas de cartão em `accounts`; `transactions.invoice_on` calculado pelo trigger `apply_card_rules`; parcelas via `create_installment_purchase` (`security invoker`, atômica); testes em `007_credit_cards.sql`. As datas de fatura têm espelho em `invoice.ts`, testado com os mesmos exemplos.
+
 ### Recorrências (Fase 3)
 
 Rota `/app/:workspaceId/movimentacoes/recorrencias` (aba "Recorrências" em Movimentações), em `src/features/recurrences`:

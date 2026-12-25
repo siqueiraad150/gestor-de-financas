@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  CreditCard,
   Repeat,
   Search,
 } from 'lucide-react'
@@ -19,16 +20,6 @@ import { cn } from '@/lib/utils'
 import { MoneyValue } from '@/components/shared/MoneyValue'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SegmentedControl } from '@/components/shared/SegmentedControl'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -61,8 +52,9 @@ import { useCurrentWorkspace } from '@/features/workspaces/currentWorkspace'
 import { moduleLabels } from '@/features/workspaces/navigation'
 import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 import type { Account } from '@/features/accounts/types'
-import { cancelTransaction, markTransactionPaid } from '@/features/transactions/api'
+import { markTransactionPaid } from '@/features/transactions/api'
 import { TransactionFormDialog } from '@/features/transactions/components/TransactionFormDialog'
+import { CancelTransactionDialog } from '@/features/transactions/components/CancelTransactionDialog'
 import { MovementsTabs } from '@/features/transactions/components/MovementsTabs'
 import {
   displayStatus,
@@ -449,8 +441,8 @@ function MonthSummaryStrip({ summary }: { summary: ReturnType<typeof summarizeMo
         </div>
       </dl>
       <p className="border-t border-white/10 px-5 py-2 text-xs text-white/70">
-        Realizado pela data do pagamento. Transferências entre contas e lançamentos cancelados não
-        entram nos totais.
+        Realizado pela data do pagamento; compras no cartão contam na data da compra. Transferências
+        entre contas (inclusive pagamento de fatura) e lançamentos cancelados não entram nos totais.
       </p>
     </section>
   )
@@ -537,6 +529,9 @@ function TransactionRow({
   const info = transactionTypeInfo[t.type]
   const Icon = info.icon
   const canceled = t.status === 'canceled'
+  // Compra no cartão: realizada na data da compra; o que importa é a fatura.
+  const isCardPurchase =
+    !canceled && t.type === 'expense' && accountsById.get(t.accountId)?.kind === 'credit_card'
   const origin = accountsById.get(t.accountId)?.name ?? 'Conta'
   const destination = t.destinationAccountId
     ? (accountsById.get(t.destinationAccountId)?.name ?? 'Conta')
@@ -591,7 +586,19 @@ function TransactionRow({
             </span>
           )}
           <span className="break-words">{details}</span>
-          <StatusLabel status={status} />
+          {t.installment && (
+            <span className="numeric">
+              Parcela {t.installment.number}/{t.installment.count}
+            </span>
+          )}
+          {isCardPurchase ? (
+            <span className="bg-muted text-foreground/80 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium">
+              <CreditCard className="size-3" aria-hidden="true" />
+              Cartão · fatura {t.invoiceOn ? formatDateBR(t.invoiceOn) : ''}
+            </span>
+          ) : (
+            <StatusLabel status={status} />
+          )}
           {dateHint && <span>{dateHint}</span>}
         </p>
       </div>
@@ -637,60 +644,6 @@ function TransactionRow({
         </DropdownMenu>
       )}
     </div>
-  )
-}
-
-function CancelTransactionDialog({
-  transaction,
-  onOpenChange,
-  onCanceled,
-}: {
-  transaction: Transaction | null
-  onOpenChange: (open: boolean) => void
-  onCanceled: () => Promise<void>
-}) {
-  const [submitting, setSubmitting] = useState(false)
-
-  async function confirm(event: React.MouseEvent) {
-    event.preventDefault()
-    if (!transaction) return
-    setSubmitting(true)
-    const result = await cancelTransaction(transaction.id)
-    setSubmitting(false)
-    if (!result.ok) {
-      toast.error(result.message)
-      return
-    }
-    await onCanceled()
-    toast.success('Lançamento cancelado')
-    onOpenChange(false)
-  }
-
-  return (
-    <AlertDialog open={!!transaction} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Cancelar “{transaction?.description}”?</AlertDialogTitle>
-          <AlertDialogDescription>
-            O lançamento de{' '}
-            {transaction && <MoneyValue cents={transaction.amount} className="text-foreground" />}{' '}
-            sai dos saldos e dos totais, mas continua visível como cancelado, com histórico. Essa
-            ação não pode ser desfeita.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={submitting}>Manter</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={submitting}
-            aria-busy={submitting}
-            onClick={confirm}
-          >
-            {submitting ? 'Cancelando…' : 'Cancelar lançamento'}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
 

@@ -8,6 +8,8 @@ import { SignUpRoute } from '@/features/auth/routes/SignUpRoute'
 import { AccountsRoute } from '@/features/accounts/routes/AccountsRoute'
 import { TransactionsRoute } from '@/features/transactions/routes/TransactionsRoute'
 import { RecurrencesRoute } from '@/features/recurrences/RecurrencesRoute'
+import { CardsRoute } from '@/features/cards/CardsRoute'
+import { CardRoute } from '@/features/cards/CardRoute'
 import { ReportsRoute } from '@/features/reports/ReportsRoute'
 import { SettingsRoute } from '@/features/settings/SettingsRoute'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
@@ -65,6 +67,8 @@ export const routes: RouteObject[] = [
                   { path: 'movimentacoes', element: <TransactionsRoute /> },
                   { path: 'movimentacoes/recorrencias', element: <RecurrencesRoute /> },
                   { path: 'contas', element: <AccountsRoute /> },
+                  { path: 'cartoes', element: <CardsRoute /> },
+                  { path: 'cartoes/:cardId', element: <CardRoute /> },
                   { path: 'relatorios', element: <ReportsRoute /> },
                   { path: 'configuracoes', element: <SettingsRoute /> },
                 ],

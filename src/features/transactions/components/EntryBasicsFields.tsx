@@ -23,6 +23,7 @@ export function EntryBasicsFields({
   errors,
   onChange,
   accountOptions,
+  destinationOptions = accountOptions,
   categoryOptions,
 }: {
   idPrefix: string
@@ -30,6 +31,8 @@ export function EntryBasicsFields({
   errors: Partial<Record<BasicsField, string>>
   onChange: (field: BasicsField, value: string) => void
   accountOptions: Account[]
+  /** Destino da transferência (padrão: as mesmas de origem). */
+  destinationOptions?: Account[]
   categoryOptions: Category[]
 }) {
   const isTransfer = values.type === 'transfer'
@@ -131,7 +134,7 @@ export function EntryBasicsFields({
                 <SelectValue placeholder="Escolha a conta" />
               </SelectTrigger>
               <SelectContent>
-                {accountOptions.map((a) => (
+                {destinationOptions.map((a) => (
                   <SelectItem key={a.id} value={a.id} disabled={a.id === values.accountId}>
                     {a.name}
                     {a.archivedAt && ' (arquivada)'}

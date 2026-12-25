@@ -6,6 +6,7 @@ import { dueWindowEnd } from '@/features/dashboard/insights'
 import { listCategories, listPendingDueUntil, listTransactions } from '@/features/transactions/api'
 import type { Category, Transaction } from '@/features/transactions/types'
 import { ensureRecurrencesGenerated } from '@/features/recurrences/sync'
+import { listCardTransactions } from '@/features/cards/api'
 
 export interface DashboardData {
   accounts: Account[]
@@ -14,6 +15,8 @@ export interface DashboardData {
   monthTransactions: Transaction[]
   /** Pendentes com vencimento até hoje + 7 dias (inclui vencidas de meses anteriores). */
   pendingDue: Transaction[]
+  /** Compras e pagamentos de cartão (para faturas). */
+  cardTransactions: Transaction[]
 }
 
 export type DashboardState =
@@ -23,16 +26,18 @@ export type DashboardState =
 
 async function load(workspaceId: string, today: IsoDate): Promise<DashboardState> {
   await ensureRecurrencesGenerated(workspaceId)
-  const [accounts, categories, month, pending] = await Promise.all([
+  const [accounts, categories, month, pending, cards] = await Promise.all([
     listAccounts(workspaceId),
     listCategories(workspaceId),
     listTransactions(workspaceId, monthRange(yearMonthOf(today))),
     listPendingDueUntil(workspaceId, dueWindowEnd(today)),
+    listCardTransactions(workspaceId, today),
   ])
   if (!accounts.ok) return { status: 'error', message: accounts.message }
   if (!categories.ok) return { status: 'error', message: categories.message }
   if (!month.ok) return { status: 'error', message: month.message }
   if (!pending.ok) return { status: 'error', message: pending.message }
+  if (!cards.ok) return { status: 'error', message: cards.message }
   return {
     status: 'ready',
     data: {
@@ -40,6 +45,7 @@ async function load(workspaceId: string, today: IsoDate): Promise<DashboardState
       categories: categories.data,
       monthTransactions: month.data,
       pendingDue: pending.data,
+      cardTransactions: cards.data,
     },
   }
 }

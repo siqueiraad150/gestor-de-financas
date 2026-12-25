@@ -35,7 +35,7 @@ function saveErrorMessage(error: { code?: string; message?: string }): string {
 
 const optionalDate = (value: string | null): IsoDate | null => (value ? toIsoDate(value) : null)
 
-function toTransaction(row: TransactionRow): Transaction {
+export function toTransaction(row: TransactionRow): Transaction {
   return {
     id: row.id,
     workspaceId: row.workspace_id,
@@ -53,6 +53,15 @@ function toTransaction(row: TransactionRow): Transaction {
     referenceOn: toIsoDate(row.reference_on ?? row.occurred_on),
     notes: row.notes,
     recurrenceId: row.recurrence_id,
+    invoiceOn: optionalDate(row.invoice_on),
+    installment:
+      row.installment_group && row.installment_number && row.installment_count
+        ? {
+            group: row.installment_group,
+            number: row.installment_number,
+            count: row.installment_count,
+          }
+        : null,
     createdAt: row.created_at,
   }
 }

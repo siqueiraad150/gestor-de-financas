@@ -5,6 +5,7 @@ import type { CategoryRow, TransactionRow } from '@/features/transactions/types'
 import type { RecurrenceRow } from '@/features/recurrences/types'
 import { addMonths, addDays, todayInTimeZone, toIsoDate } from '@/lib/finance/dates'
 import { GENERATION_WINDOW_DAYS, recurrenceDates } from '@/features/recurrences/schedule'
+import { invoiceForPayment, invoiceForPurchase } from '@/features/cards/invoice'
 import type { Workspace, WorkspaceKind } from '@/features/workspaces/types'
 
 /**
@@ -88,6 +89,9 @@ export function makeAccount(overrides: Partial<AccountRow> = {}): AccountRow {
     name: `Conta ${accountSeq}`,
     kind: 'checking',
     initial_balance_cents: 0,
+    card_closing_day: null,
+    card_due_day: null,
+    card_limit_cents: null,
     archived_at: null,
     created_at: '2026-12-24T00:00:00Z',
     updated_at: '2026-12-24T00:00:00Z',
@@ -144,6 +148,10 @@ export function makeTransaction(overrides: Partial<TransactionRow> = {}): Transa
     reference_on: null,
     recurrence_id: null,
     recurrence_on: null,
+    invoice_on: null,
+    installment_group: null,
+    installment_number: null,
+    installment_count: null,
     created_at: `2026-12-24T00:00:${String(transactionSeq).padStart(2, '0')}Z`,
     updated_at: '2026-12-24T00:00:00Z',
     ...overrides,
@@ -212,28 +220,53 @@ function generateRecurring(workspaceId: string): number {
     )
     for (const date of dates) {
       if (generated.includes(date)) continue
-      fakeState.transactions.push(
-        makeTransaction({
-          workspace_id: r.workspace_id,
-          type: r.type,
-          status: 'pending',
-          description: r.description,
-          amount_cents: r.amount_cents,
-          account_id: r.account_id,
-          destination_account_id: r.destination_account_id,
-          category_id: r.category_id,
-          occurred_on: date,
-          due_on: date,
-          paid_on: null,
-          notes: r.notes,
-          recurrence_id: r.id,
-          recurrence_on: date,
-        }),
-      )
+      const generatedRow = makeTransaction({
+        workspace_id: r.workspace_id,
+        type: r.type,
+        status: 'pending',
+        description: r.description,
+        amount_cents: r.amount_cents,
+        account_id: r.account_id,
+        destination_account_id: r.destination_account_id,
+        category_id: r.category_id,
+        occurred_on: date,
+        due_on: date,
+        paid_on: null,
+        notes: r.notes,
+        recurrence_id: r.id,
+        recurrence_on: date,
+      })
+      applyCardRules(generatedRow)
+      fakeState.transactions.push(withReference(generatedRow))
       count += 1
     }
   }
   return count
+}
+
+/** Mesmas regras do trigger private.apply_card_rules (o banco é testado no pgTAP). */
+function applyCardRules(row: TransactionRow): { error: { code: string; message: string } } | null {
+  if (row.status === 'canceled') return null
+  const origin = fakeState.accounts.find((a) => a.id === row.account_id)
+  const dest = fakeState.accounts.find((a) => a.id === row.destination_account_id)
+  const settings = (a: AccountRow) => ({ closingDay: a.card_closing_day!, dueDay: a.card_due_day! })
+  if (origin?.kind === 'credit_card') {
+    if (row.type !== 'expense') {
+      return { error: { code: '22023', message: 'Cartão de crédito não recebe receitas.' } }
+    }
+    row.status = 'paid'
+    row.paid_on = row.occurred_on
+    row.due_on = null
+    row.invoice_on = invoiceForPurchase(toIsoDate(row.occurred_on), settings(origin))
+  } else if (dest?.kind === 'credit_card') {
+    row.invoice_on ??= invoiceForPayment(
+      toIsoDate(row.paid_on ?? row.due_on ?? row.occurred_on),
+      settings(dest),
+    )
+  } else {
+    row.invoice_on = null
+  }
+  return null
 }
 
 function balanceRows(): Row[] {
@@ -361,7 +394,10 @@ function query(table: string) {
         return { data: null, error: fakeState.transactionWriteError }
       }
       if (operation === 'insert') {
-        fakeState.transactions.push(makeTransaction(payload as Partial<TransactionRow>))
+        const row = makeTransaction(payload as Partial<TransactionRow>)
+        const rule = applyCardRules(row)
+        if (rule) return { data: null, error: rule.error }
+        fakeState.transactions.push(withReference(row))
         return { data: null, error: null }
       }
       if (fakeState.updateMatchesNothing) return { data: [], error: null }
@@ -376,7 +412,10 @@ function query(table: string) {
             error: { code: '55000', message: 'Movimentação cancelada não pode ser alterada.' },
           }
         }
-        const next = withReference({ ...target, ...(payload as Partial<TransactionRow>) })
+        const next = { ...target, ...(payload as Partial<TransactionRow>) }
+        const rule = applyCardRules(next)
+        if (rule) return { data: null, error: rule.error }
+        Object.assign(next, withReference(next))
         if (next.status === 'canceled') next.canceled_at = '2026-12-24T12:00:00Z'
         Object.assign(target, next)
       }
@@ -428,6 +467,10 @@ function query(table: string) {
     select: () => builder,
     eq: (column: string, value: unknown) => {
       filters.push((row) => row[column] === value)
+      return builder
+    },
+    neq: (column: string, value: unknown) => {
+      filters.push((row) => row[column] !== value)
       return builder
     },
     is: (column: string, value: unknown) => {
@@ -506,6 +549,41 @@ export const fakeSupabase = {
     if (fn === 'generate_recurring_transactions') {
       const { p_workspace_id } = rawArgs as { p_workspace_id: string }
       return { data: generateRecurring(p_workspace_id), error: null }
+    }
+    if (fn === 'create_installment_purchase') {
+      // Mesma regra da função do banco: N parcelas, resto na 1ª, uma por mês da data original.
+      const a = rawArgs as {
+        p_workspace_id: string
+        p_account_id: string
+        p_category_id: string
+        p_description: string
+        p_total_cents: number
+        p_installments: number
+        p_purchase_on: string
+        p_notes?: string
+      }
+      const base = Math.floor(a.p_total_cents / a.p_installments)
+      const rest = a.p_total_cents - base * a.p_installments
+      const group = `grp-${transactionSeq + 1}`
+      for (let n = 1; n <= a.p_installments; n += 1) {
+        const row = makeTransaction({
+          workspace_id: a.p_workspace_id,
+          type: 'expense',
+          description: a.p_description,
+          amount_cents: base + (n === 1 ? rest : 0),
+          account_id: a.p_account_id,
+          category_id: a.p_category_id,
+          occurred_on: addMonths(toIsoDate(a.p_purchase_on), n - 1),
+          notes: a.p_notes ?? null,
+          installment_group: group,
+          installment_number: n,
+          installment_count: a.p_installments,
+        })
+        const rule = applyCardRules(row)
+        if (rule) return { data: null, error: rule.error }
+        fakeState.transactions.push(withReference(row))
+      }
+      return { data: group, error: null }
     }
     if (fn === 'report_paid_totals') {
       // Mesma regra da função do banco: pagos, sem transferências, mês do pagamento.

@@ -1,5 +1,5 @@
 import { sumCents, type Cents } from '@/lib/finance/money'
-import type { Account } from '@/features/accounts/types'
+import { isCreditCard, type Account } from '@/features/accounts/types'
 
 export interface AccountsSummary {
   active: Account[]
@@ -16,10 +16,12 @@ const byName = (a: Account, b: Account) => a.name.localeCompare(b.name, 'pt-BR')
  * Separa ativas de arquivadas e soma os saldos das ativas.
  * Contas arquivadas ficam fora dos totais; por isso o arquivamento avisa quando ainda há saldo.
  * Transferências entre contas não alteram os totais (o banco tira de uma e põe na outra).
+ * Cartões de crédito ficam de fora: o saldo deles é dívida de fatura, mostrada em Cartões.
  */
 export function summarizeAccounts(accounts: readonly Account[]): AccountsSummary {
-  const active = accounts.filter((a) => a.archivedAt === null).sort(byName)
-  const archived = accounts.filter((a) => a.archivedAt !== null).sort(byName)
+  const money = accounts.filter((a) => !isCreditCard(a))
+  const active = money.filter((a) => a.archivedAt === null).sort(byName)
+  const archived = money.filter((a) => a.archivedAt !== null).sort(byName)
   return {
     active,
     archived,

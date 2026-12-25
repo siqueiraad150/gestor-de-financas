@@ -1,5 +1,6 @@
 import {
   Banknote,
+  CreditCard,
   Landmark,
   PiggyBank,
   Smartphone,
@@ -22,4 +23,6 @@ export const accountKindInfo: Record<AccountKind, { label: string; icon: LucideI
   cash: { label: 'Dinheiro', icon: Banknote },
   digital_wallet: { label: 'Carteira digital', icon: Smartphone },
   other: { label: 'Outra', icon: WalletCards },
+  // Criado e editado em Cartões, não na lista de contas (fora de ACCOUNT_KINDS).
+  credit_card: { label: 'Cartão de crédito', icon: CreditCard },
 }

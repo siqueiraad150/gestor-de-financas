@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Repeat } from 'lucide-react'
+import { CreditCard, Repeat } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { SegmentedControl } from '@/components/shared/SegmentedControl'
@@ -18,13 +18,23 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { formatCentsForInput } from '@/lib/finance/money'
+import { formatBRL, formatCentsForInput, parseBRL, toCents, type Cents } from '@/lib/finance/money'
 import { formatDateBR, isIsoDate, type IsoDate } from '@/lib/finance/dates'
 import { FormAlert } from '@/features/auth/components/FormAlert'
 import type { Account } from '@/features/accounts/types'
 import { createTransaction, updateTransaction } from '@/features/transactions/api'
 import { TRANSACTION_TYPES, transactionTypeInfo } from '@/features/transactions/typeInfo'
 import { EntryBasicsFields } from '@/features/transactions/components/EntryBasicsFields'
+import { entryAccountOptions } from '@/features/transactions/accountOptions'
+import { createInstallmentPurchase } from '@/features/cards/api'
+import { invoiceForPurchase } from '@/features/cards/invoice'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { createRecurrence } from '@/features/recurrences/api'
 import {
   describeRule,
@@ -49,6 +59,8 @@ interface TransactionFormDialogProps {
   categories: Category[]
   /** Movimentação a editar; ausente = nova. */
   transaction?: Transaction
+  /** Nova movimentação já com esta conta (ex.: "Nova compra" na tela do cartão). */
+  defaultAccountId?: string
   onSaved: () => void | Promise<void>
 }
 
@@ -67,16 +79,31 @@ export function TransactionFormDialog({
   )
 }
 
+/** Parcelamento no formulário: até 24x (o banco aceita até 48). */
+const INSTALLMENT_OPTIONS = Array.from({ length: 24 }, (_, i) => i + 1)
+
+/** Mesma divisão de create_installment_purchase: o resto dos centavos vai na 1ª parcela. */
+function installmentLabel(n: number, total: Cents | null): string {
+  if (n === 1) return total ? `À vista (${formatBRL(total)})` : 'À vista'
+  if (!total || total < n) return `${n}x`
+  const other = toCents(Math.floor(total / n))
+  const first = toCents(total - other * (n - 1))
+  return first === other
+    ? `${n}x de ${formatBRL(first)}`
+    : `${n}x (1ª de ${formatBRL(first)}, demais de ${formatBRL(other)})`
+}
+
 function initialValues(
   transaction: Transaction | undefined,
   today: IsoDate,
+  defaultAccountId = '',
 ): TransactionFormValues {
   if (!transaction) {
     return {
       type: 'expense',
       description: '',
       amount: '',
-      accountId: '',
+      accountId: defaultAccountId,
       destinationAccountId: '',
       categoryId: '',
       occurredOn: today,
@@ -107,11 +134,13 @@ function TransactionForm({
   accounts,
   categories,
   transaction,
+  defaultAccountId,
   onSaved,
   onDone,
 }: Omit<TransactionFormDialogProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
   const isEdit = !!transaction
-  const [values, setValues] = useState(() => initialValues(transaction, today))
+  const [values, setValues] = useState(() => initialValues(transaction, today, defaultAccountId))
+  const [installments, setInstallments] = useState(1)
   const [errors, setErrors] = useState<TransactionFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -122,13 +151,22 @@ function TransactionForm({
   const anchor = !values.settled && isIsoDate(values.dueOn) ? values.dueOn : values.occurredOn
   const repeatPlan = isIsoDate(anchor) ? monthlyRuleFrom(anchor) : null
 
-  // Opções: só ativas, exceto a que já está no lançamento em edição (o banco aceita manter).
-  const accountOptions = accounts.filter(
-    (a) =>
-      a.archivedAt === null ||
-      a.id === transaction?.accountId ||
-      a.id === transaction?.destinationAccountId,
-  )
+  const options = entryAccountOptions(accounts, values.type, [
+    transaction?.accountId,
+    transaction?.destinationAccountId,
+  ])
+  // Compra no cartão: sempre realizada na data da compra; cai numa fatura (regra do banco).
+  const card =
+    values.type === 'expense'
+      ? accounts.find((a) => a.id === values.accountId && a.card !== null)
+      : undefined
+  const invoiceDue =
+    card?.card && isIsoDate(values.occurredOn)
+      ? invoiceForPurchase(values.occurredOn, card.card)
+      : null
+  const parsedAmount = parseBRL(values.amount)
+  const canInstall = !!card && !isEdit
+  const installmentCount = canInstall ? installments : 1
   const categoryOptions = categories.filter(
     (c) =>
       c.kind === (values.type === 'income' ? 'income' : 'expense') &&
@@ -151,18 +189,44 @@ function TransactionForm({
       // Categoria de despesa não serve para receita (e transferência não tem categoria).
       categoryId: categories.find((c) => c.id === v.categoryId)?.kind === type ? v.categoryId : '',
       destinationAccountId: type === 'transfer' ? v.destinationAccountId : '',
+      // Cartão só serve para despesa.
+      accountId:
+        type !== 'expense' && accounts.find((a) => a.id === v.accountId)?.card ? '' : v.accountId,
     }))
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
-    const validation = validateTransactionForm(values)
+    // No cartão não existe "pendente": o banco grava como realizada na data da compra.
+    const validation = validateTransactionForm(
+      card ? { ...values, settled: true, paidOn: values.occurredOn, dueOn: '' } : values,
+    )
     if (!validation.ok) {
       setErrors(validation.errors)
       return
     }
     setSubmitting(true)
+    if (card && installmentCount > 1) {
+      const result = await createInstallmentPurchase(workspaceId, {
+        cardId: card.id,
+        categoryId: validation.data.categoryId!,
+        description: validation.data.description,
+        total: validation.data.amount,
+        installments: installmentCount,
+        purchaseOn: validation.data.occurredOn,
+        notes: validation.data.notes,
+      })
+      if (!result.ok) {
+        setFormError(result.message)
+        setSubmitting(false)
+        return
+      }
+      await onSaved()
+      toast.success(`Compra parcelada em ${installmentCount}x registrada`)
+      onDone()
+      return
+    }
     const result = transaction
       ? await updateTransaction(transaction.id, validation.data)
       : await createTransaction(workspaceId, validation.data)
@@ -242,7 +306,8 @@ function TransactionForm({
           values={values}
           errors={errors}
           onChange={update}
-          accountOptions={accountOptions}
+          accountOptions={options.origin}
+          destinationOptions={options.destination}
           categoryOptions={categoryOptions}
         />
 
@@ -263,65 +328,111 @@ function TransactionForm({
           {fieldError('occurredOn')}
         </Field>
 
-        <div
-          className={cn(
-            'grid gap-4 rounded-lg border p-4 transition-colors duration-(--duration-fast)',
-            values.settled
-              ? 'border-border bg-muted/40'
-              : 'border-pending-strong/40 bg-pending-soft',
-          )}
-        >
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <label htmlFor="tx-settled" className="text-sm font-medium">
-                {info.settledQuestion}
-              </label>
-              <p id="tx-settled-hint" className="text-muted-foreground text-xs">
-                {values.settled
-                  ? 'Entra no saldo atual da conta.'
-                  : 'Fica pendente: não altera o saldo atual, só o previsto.'}
-              </p>
-            </div>
-            <Switch
-              id="tx-settled"
-              checked={values.settled}
-              onCheckedChange={(checked) => update('settled', checked)}
-              aria-describedby="tx-settled-hint"
-            />
+        {card ? (
+          <div className="border-border bg-muted/40 grid gap-4 rounded-lg border p-4">
+            <p className="flex items-start gap-2 text-sm" id="tx-card-hint">
+              <CreditCard
+                className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Compra no cartão: conta como despesa na data da compra e entra na fatura que vence
+                em{' '}
+                <strong className="numeric">{invoiceDue ? formatDateBR(invoiceDue) : '—'}</strong>.
+                O saldo da conta só muda quando você pagar a fatura.
+              </span>
+            </p>
+            {canInstall && (
+              <Field>
+                <FieldLabel htmlFor="tx-installments">Parcelas</FieldLabel>
+                <Select
+                  value={String(installments)}
+                  onValueChange={(v) => {
+                    setInstallments(Number(v))
+                    if (Number(v) > 1) setRepeat(false)
+                  }}
+                >
+                  <SelectTrigger id="tx-installments" className="bg-card w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INSTALLMENT_OPTIONS.map((n) => (
+                      <SelectItem key={n} value={String(n)}>
+                        {installmentLabel(n, parsedAmount.ok ? parsedAmount.value : null)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {installments > 1 && (
+                  <FieldDescription>
+                    Uma parcela por fatura, a partir desta. Se o valor não dividir exato, a 1ª
+                    parcela leva os centavos que sobram.
+                  </FieldDescription>
+                )}
+              </Field>
+            )}
           </div>
-
-          {values.settled ? (
-            <Field data-invalid={!!errors.paidOn}>
-              <FieldLabel htmlFor="tx-paid">{info.settledDateLabel}</FieldLabel>
-              <Input
-                id="tx-paid"
-                type="date"
-                className="numeric bg-card"
-                value={values.paidOn}
-                onChange={(e) => update('paidOn', e.target.value)}
-                aria-invalid={!!errors.paidOn}
-                aria-describedby={describedBy('paidOn')}
+        ) : (
+          <div
+            className={cn(
+              'grid gap-4 rounded-lg border p-4 transition-colors duration-(--duration-fast)',
+              values.settled
+                ? 'border-border bg-muted/40'
+                : 'border-pending-strong/40 bg-pending-soft',
+            )}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <label htmlFor="tx-settled" className="text-sm font-medium">
+                  {info.settledQuestion}
+                </label>
+                <p id="tx-settled-hint" className="text-muted-foreground text-xs">
+                  {values.settled
+                    ? 'Entra no saldo atual da conta.'
+                    : 'Fica pendente: não altera o saldo atual, só o previsto.'}
+                </p>
+              </div>
+              <Switch
+                id="tx-settled"
+                checked={values.settled}
+                onCheckedChange={(checked) => update('settled', checked)}
+                aria-describedby="tx-settled-hint"
               />
-              {fieldError('paidOn')}
-            </Field>
-          ) : (
-            <Field data-invalid={!!errors.dueOn}>
-              <FieldLabel htmlFor="tx-due">Vencimento (opcional)</FieldLabel>
-              <Input
-                id="tx-due"
-                type="date"
-                className="numeric bg-card"
-                value={values.dueOn}
-                onChange={(e) => update('dueOn', e.target.value)}
-                aria-invalid={!!errors.dueOn}
-                aria-describedby={describedBy('dueOn')}
-              />
-              {fieldError('dueOn')}
-            </Field>
-          )}
-        </div>
+            </div>
 
-        {!isEdit && (
+            {values.settled ? (
+              <Field data-invalid={!!errors.paidOn}>
+                <FieldLabel htmlFor="tx-paid">{info.settledDateLabel}</FieldLabel>
+                <Input
+                  id="tx-paid"
+                  type="date"
+                  className="numeric bg-card"
+                  value={values.paidOn}
+                  onChange={(e) => update('paidOn', e.target.value)}
+                  aria-invalid={!!errors.paidOn}
+                  aria-describedby={describedBy('paidOn')}
+                />
+                {fieldError('paidOn')}
+              </Field>
+            ) : (
+              <Field data-invalid={!!errors.dueOn}>
+                <FieldLabel htmlFor="tx-due">Vencimento (opcional)</FieldLabel>
+                <Input
+                  id="tx-due"
+                  type="date"
+                  className="numeric bg-card"
+                  value={values.dueOn}
+                  onChange={(e) => update('dueOn', e.target.value)}
+                  aria-invalid={!!errors.dueOn}
+                  aria-describedby={describedBy('dueOn')}
+                />
+                {fieldError('dueOn')}
+              </Field>
+            )}
+          </div>
+        )}
+
+        {!isEdit && installmentCount === 1 && (
           <div className="grid gap-1">
             <div className="flex items-center justify-between gap-4">
               <label htmlFor="tx-repeat" className="flex items-center gap-2 text-sm font-medium">
