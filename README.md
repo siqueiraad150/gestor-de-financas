@@ -447,3 +447,20 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - editar (fica no histórico);
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
+
+### Visão geral (Fase 2, etapa 2.4)
+
+Rota `/app/:workspaceId`, em `src/features/dashboard`:
+
+- **Saldo**: saldo atual e previsto das contas ativas, com a distribuição entre as contas.
+- **Vencimentos** (`insights.ts → dueAgenda`):
+  - pendências vencidas, de qualquer mês, inclusive anteriores;
+  - as que vencem hoje;
+  - as dos próximos 7 dias (`DUE_SOON_DAYS`);
+  - pendência sem vencimento não entra;
+  - botão "Paguei"/"Recebi" marca como paga ou recebida na data de hoje.
+- **Resultado do mês**:
+  - recebido, pago e resultado pela data do pagamento, mais "a receber" e "a pagar" do mês;
+  - maiores despesas pagas por categoria (`expensesByCategory`), com as menores agrupadas em "Outras (n)".
+- **Ordem**: vencimentos vêm primeiro no celular e para leitores de tela; no desktop ficam à direita.
+- **Estados**: sem contas (leva ao cadastro), mês sem lançamentos, agenda vazia, carregando e erro com "Tentar novamente".

@@ -76,6 +76,30 @@ export async function listTransactions(
   }
 }
 
+/**
+ * Pendências com vencimento até `until` (inclusive), de qualquer mês: inclui todas as vencidas.
+ * Usa o índice parcial de pendentes por vencimento. Limite de segurança: 200 linhas.
+ */
+export async function listPendingDueUntil(
+  workspaceId: string,
+  until: IsoDate,
+): Promise<ApiResult<Transaction[]>> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'pending')
+      .lte('due_on', until)
+      .order('due_on', { ascending: true })
+      .limit(200)
+    if (error) return { ok: false, message: LOAD_ERROR }
+    return { ok: true, data: data.map(toTransaction) }
+  } catch {
+    return { ok: false, message: LOAD_ERROR }
+  }
+}
+
 /** Categorias do ambiente (ativas e arquivadas: as arquivadas ainda nomeiam lançamentos antigos). */
 export async function listCategories(workspaceId: string): Promise<ApiResult<Category[]>> {
   try {

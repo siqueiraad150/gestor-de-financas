@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, CircleAlert, ListChecks, Plus } from 'lucide-react'
-import { MoneyValue } from '@/components/shared/MoneyValue'
+import { CircleAlert, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,40 +9,39 @@ import {
   hourInTimeZone,
   todayInTimeZone,
   yearMonthOf,
+  type IsoDate,
 } from '@/lib/finance/dates'
 import { useAuth } from '@/features/auth/useAuth'
+import { DueAgendaPanel } from '@/features/dashboard/components/DueAgendaPanel'
+import { MonthResultPanel } from '@/features/dashboard/components/MonthResultPanel'
 import { greetingFor } from '@/features/dashboard/greeting'
-import { accountKindInfo } from '@/features/accounts/accountKinds'
+import { dueAgenda, expensesByCategory } from '@/features/dashboard/insights'
+import { useDashboardData, type DashboardData } from '@/features/dashboard/useDashboardData'
 import { AccountsIllustration } from '@/features/accounts/components/AccountsIllustration'
 import { BalancePanel } from '@/features/accounts/components/BalancePanel'
 import { summarizeAccounts } from '@/features/accounts/summary'
-import { useAccounts } from '@/features/accounts/useAccounts'
+import { summarizeMonth } from '@/features/transactions/rules'
 import { useCurrentWorkspace } from '@/features/workspaces/currentWorkspace'
-import { moduleLabels } from '@/features/workspaces/navigation'
 import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
-
-const nextStepCopy = {
-  personal:
-    'Registre receitas, despesas e transferências, marque o que já foi pago e acompanhe o que está pendente. O resumo do mês nesta tela chega na próxima atualização.',
-  mei: 'Registre recebimentos, despesas e transferências do MEI, marque o que já foi pago e acompanhe o que está pendente. O resumo do mês nesta tela chega na próxima atualização.',
-} as const
 
 export function DashboardRoute() {
   const workspace = useCurrentWorkspace()
   const auth = useAuth()
-  const { state, retry } = useAccounts(workspace.id)
+  // Instante calculado uma vez ao abrir a tela (render deve ser puro).
+  const [openedAt] = useState(() => new Date())
+  const today = todayInTimeZone(workspace.time_zone, openedAt)
+  const { state, reload, retry } = useDashboardData(workspace.id, today)
 
   const info = workspaceKindInfo[workspace.kind]
-  const month = formatYearMonthBR(yearMonthOf(todayInTimeZone(workspace.time_zone)))
+  const month = formatYearMonthBR(yearMonthOf(today))
   const fullName =
     auth.status === 'signedIn'
       ? (auth.user.user_metadata?.full_name as string | undefined)?.trim()
       : undefined
   const firstName = fullName?.split(/\s+/)[0]
-  // Hora calculada uma vez ao abrir a tela (render deve ser puro).
-  const [openedAt] = useState(() => new Date())
   const greeting = greetingFor(hourInTimeZone(openedAt, workspace.time_zone))
   const accountsPath = `/app/${workspace.id}/contas`
+  const transactionsPath = `/app/${workspace.id}/movimentacoes`
 
   return (
     <>
@@ -66,9 +64,13 @@ export function DashboardRoute() {
 
       <div className="mt-8">
         {state.status === 'loading' && (
-          <div role="status" aria-live="polite">
+          <div role="status" aria-live="polite" className="grid gap-6">
             <span className="sr-only">Carregando visão geral…</span>
             <Skeleton className="bg-navy-900/90 h-52 rounded-xl" />
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Skeleton className="h-64 rounded-xl" />
+              <Skeleton className="h-64 rounded-xl" />
+            </div>
           </div>
         )}
 
@@ -85,7 +87,7 @@ export function DashboardRoute() {
           </div>
         )}
 
-        {state.status === 'ready' && state.accounts.length === 0 && (
+        {state.status === 'ready' && state.data.accounts.length === 0 && (
           <section
             aria-labelledby="visao-vazia"
             className="border-border bg-card grid items-center gap-8 rounded-xl border p-6 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto]"
@@ -96,7 +98,7 @@ export function DashboardRoute() {
               </h2>
               <p className="text-muted-foreground mt-3">
                 Com as contas e o saldo de hoje de cada uma, esta tela passa a mostrar quanto você
-                tem e onde o dinheiro está.
+                tem, o resultado do mês e o que está para vencer.
               </p>
               <Button asChild size="lg" className="mt-6">
                 <Link to={accountsPath}>
@@ -109,12 +111,13 @@ export function DashboardRoute() {
           </section>
         )}
 
-        {state.status === 'ready' && state.accounts.length > 0 && (
+        {state.status === 'ready' && state.data.accounts.length > 0 && (
           <ReadyOverview
-            accounts={state.accounts}
-            accountsPath={accountsPath}
-            accountsLabel={moduleLabels[workspace.kind].accounts}
-            nextStep={nextStepCopy[workspace.kind]}
+            data={state.data}
+            today={today}
+            monthLabel={month}
+            transactionsPath={transactionsPath}
+            reload={reload}
           />
         )}
       </div>
@@ -123,84 +126,35 @@ export function DashboardRoute() {
 }
 
 function ReadyOverview({
-  accounts,
-  accountsPath,
-  accountsLabel,
-  nextStep,
+  data,
+  today,
+  monthLabel,
+  transactionsPath,
+  reload,
 }: {
-  accounts: Parameters<typeof summarizeAccounts>[0]
-  accountsPath: string
-  accountsLabel: string
-  nextStep: string
+  data: DashboardData
+  today: IsoDate
+  monthLabel: string
+  transactionsPath: string
+  reload: () => Promise<void>
 }) {
-  const summary = summarizeAccounts(accounts)
-  const topAccounts = [...summary.active]
-    .sort((a, b) => b.currentBalance - a.currentBalance)
-    .slice(0, 5)
-
   return (
-    <div className="grid gap-8">
-      <BalancePanel summary={summary} />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-labelledby="visao-contas">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="visao-contas" className="text-lg font-semibold tracking-tight">
-              Maiores saldos
-            </h2>
-            <Link
-              to={accountsPath}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 inline-flex items-center gap-1 rounded-sm text-sm font-medium focus-visible:ring-3 focus-visible:outline-none"
-            >
-              Ver {accountsLabel.toLowerCase()}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </div>
-          {topAccounts.length > 0 ? (
-            <ul className="border-border bg-card divide-border mt-3 divide-y rounded-xl border shadow-xs">
-              {topAccounts.map((account) => {
-                const Icon = accountKindInfo[account.kind].icon
-                return (
-                  <li key={account.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
-                    <span className="bg-workspace-soft text-workspace grid size-9 shrink-0 place-items-center rounded-lg">
-                      <Icon className="size-4.5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium break-words">{account.name}</p>
-                      <p className="text-muted-foreground text-xs">
-                        {accountKindInfo[account.kind].label}
-                      </p>
-                    </div>
-                    <MoneyValue cents={account.currentBalance} className="font-semibold" />
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground border-border bg-card mt-3 rounded-xl border border-dashed p-5 text-sm">
-              Todas as contas estão arquivadas.
-            </p>
-          )}
-        </section>
-
-        <aside
-          aria-labelledby="visao-proxima-etapa"
-          className="border-border bg-card self-start rounded-xl border p-5"
-        >
-          <span className="bg-workspace-soft text-workspace grid size-9 place-items-center rounded-lg">
-            <ListChecks className="size-4.5" aria-hidden="true" />
-          </span>
-          <h2 id="visao-proxima-etapa" className="mt-4 font-semibold tracking-tight">
-            Lançar movimentações
-          </h2>
-          <p className="text-muted-foreground mt-2 text-sm">{nextStep}</p>
-          <Button asChild variant="outline" size="sm" className="mt-4">
-            <Link to="movimentacoes">
-              Ir para movimentações
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Link>
-          </Button>
-        </aside>
+    <div className="grid gap-6">
+      <BalancePanel summary={summarizeAccounts(data.accounts)} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* Vencimentos primeiro no DOM: é o mais urgente (leitores de tela e celular). */}
+        <DueAgendaPanel
+          agenda={dueAgenda(data.pendingDue, today)}
+          today={today}
+          transactionsPath={transactionsPath}
+          onChanged={reload}
+        />
+        <MonthResultPanel
+          monthLabel={monthLabel}
+          summary={summarizeMonth(data.monthTransactions)}
+          categories={expensesByCategory(data.monthTransactions, data.categories)}
+          transactionsPath={transactionsPath}
+        />
       </div>
     </div>
   )

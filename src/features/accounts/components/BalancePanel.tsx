@@ -37,9 +37,10 @@ export function BalancePanel({ summary }: { summary: AccountsSummary }) {
             <AnimatedMoney cents={summary.currentTotal} />
           </p>
           <p className="text-navy-200 mt-2 text-sm">
-            Soma das {summary.active.length}{' '}
-            {summary.active.length === 1 ? 'conta ativa' : 'contas ativas'}, só com valores já pagos
-            e recebidos.
+            {summary.active.length === 1
+              ? 'Saldo da conta ativa'
+              : `Soma das ${summary.active.length} contas ativas`}
+            , só com valores já pagos e recebidos.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 pt-5">

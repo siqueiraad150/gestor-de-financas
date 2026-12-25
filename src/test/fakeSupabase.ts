@@ -279,6 +279,7 @@ function query(table: string) {
       filters.push((row) => String(row[column]) <= value)
       return builder
     },
+    limit: () => builder,
     order: (column: string) => {
       orderBy = column
       return builder
