@@ -198,62 +198,116 @@ export type Database = {
           },
         ]
       }
-      goals: {
+      goal_contributions: {
         Row: {
-          account_id: string
-          archived_at: string | null
-          completed_at: string | null
+          amount_cents: number
+          canceled_at: string | null
+          contributed_on: string
           created_at: string
           created_by: string | null
+          goal_id: string
           id: string
-          name: string
-          target_cents: number
-          target_month: string | null
+          transfer_id: string | null
           updated_at: string
           workspace_id: string
         }
         ComputedFields: never
         Insert: {
-          account_id: string
-          archived_at?: string | null
-          completed_at?: string | null
+          amount_cents: number
+          canceled_at?: string | null
+          contributed_on: string
           created_at?: string
           created_by?: string | null
+          goal_id: string
           id?: string
-          name: string
-          target_cents: number
-          target_month?: string | null
+          transfer_id?: string | null
           updated_at?: string
           workspace_id: string
         }
         Update: {
-          account_id?: string
-          archived_at?: string | null
-          completed_at?: string | null
+          amount_cents?: number
+          canceled_at?: string | null
+          contributed_on?: string
           created_at?: string
           created_by?: string | null
+          goal_id?: string
           id?: string
-          name?: string
-          target_cents?: number
-          target_month?: string | null
+          transfer_id?: string | null
           updated_at?: string
           workspace_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "goals_account_fk"
-            columns: ["workspace_id", "account_id"]
+            foreignKeyName: "goal_contributions_goal_fk"
+            columns: ["workspace_id", "goal_id"]
             isOneToOne: false
-            referencedRelation: "account_balances"
-            referencedColumns: ["workspace_id", "account_id"]
-          },
-          {
-            foreignKeyName: "goals_account_fk"
-            columns: ["workspace_id", "account_id"]
-            isOneToOne: false
-            referencedRelation: "accounts"
+            referencedRelation: "goals"
             referencedColumns: ["workspace_id", "id"]
           },
+          {
+            foreignKeyName: "goal_contributions_transfer_fk"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goal_contributions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      goals: {
+        Row: {
+          archived_at: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          initial_cents: number
+          name: string
+          plan_start_month: string
+          plan_total_cents: number
+          target_cents: number
+          target_month: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          initial_cents?: number
+          name: string
+          plan_start_month?: string
+          plan_total_cents?: number
+          target_cents: number
+          target_month: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          initial_cents?: number
+          name?: string
+          plan_start_month?: string
+          plan_total_cents?: number
+          target_cents?: number
+          target_month?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
           {
             foreignKeyName: "goals_workspace_id_fkey"
             columns: ["workspace_id"]
@@ -631,6 +685,20 @@ export type Database = {
       }
     }
     Functions: {
+      add_goal_contribution: {
+        Args: {
+          p_amount_cents: number
+          p_contributed_on: string
+          p_from_account_id?: string
+          p_goal_id: string
+          p_to_account_id?: string
+        }
+        Returns: string
+      }
+      cancel_goal_contribution: {
+        Args: { p_contribution_id: string }
+        Returns: undefined
+      }
       create_installment_purchase: {
         Args: {
           p_account_id: string

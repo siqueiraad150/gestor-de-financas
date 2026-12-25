@@ -6,6 +6,7 @@ import {
   makeAccount,
   makeBudget,
   makeCategory,
+  makeContribution,
   makeGoal,
   makeSession,
   makeTransaction,
@@ -191,7 +192,7 @@ describe('orçamento', () => {
 })
 
 describe('metas', () => {
-  it('cria meta ligada a uma conta e calcula quanto guardar por mês', async () => {
+  it('cria meta do zero e mostra o plano mês a mês', async () => {
     seed()
     const user = userEvent.setup()
     renderApp('/app/ws-personal/planejamento/metas')
@@ -199,34 +200,148 @@ describe('metas', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nova meta' })
     await user.type(within(dialog).getByLabelText('Nome'), 'Viagem')
     await user.type(within(dialog).getByLabelText('Quanto juntar'), '6.000,00')
-    fireEvent.change(within(dialog).getByLabelText('Prazo (opcional)'), {
-      target: { value: '2027-12' },
-    })
-
-    await user.click(
-      within(dialog).getByRole('combobox', { name: 'Onde o dinheiro fica guardado' }),
+    fireEvent.change(within(dialog).getByLabelText('Até quando'), { target: { value: '2027-12' } })
+    expect(text(dialog)).toContain(
+      'Plano de 13 meses, de dezembro de 2026 a dezembro de 2027: 12 × R$ 461,54 e o último de R$ 461,52.',
     )
-    const options = (await screen.findAllByRole('option')).map((o) => text(o))
-    expect(options).toEqual(['Corrente · R$ 3.000,00', 'Reserva viagem · R$ 1.500,00'])
-    await user.click(screen.getByRole('option', { name: /Reserva viagem/ }))
-
-    expect(text(dialog)).toContain('Faltam R$ 4.500,00. Guardando R$ 346,16 por mês')
     await user.click(within(dialog).getByRole('button', { name: 'Criar meta' }))
 
     const card = await screen.findByRole('listitem', { name: 'Viagem' })
-    expect(text(card)).toContain('Guardado em Reserva viagem')
-    expect(text(card)).toContain('R$ 1.500,00 de R$ 6.000,00 (25%)')
-    expect(text(card)).toContain('guardar R$ 346,16 por mês até dezembro de 2027')
-    expect(text(card)).toContain('Em andamento')
+    expect(text(card)).toContain('R$ 0,00 de R$ 6.000,00 (0%)')
+    expect(text(card)).toContain('Este mês: R$ 0,00 de R$ 461,54')
+    expect(text(card)).toContain('Pendente')
     expect(fakeState.goals).toMatchObject([
-      { name: 'Viagem', target_cents: 600000, target_month: '2027-12-01', account_id: 'savings' },
+      {
+        name: 'Viagem',
+        target_cents: 600000,
+        target_month: '2027-12-01',
+        initial_cents: 0,
+        plan_total_cents: 600000,
+      },
     ])
   })
 
-  it('concluir move para o histórico; reativar com a conta ocupada explica o motivo', async () => {
+  it('com valor que já tem: o plano distribui só o que falta', async () => {
+    seed()
+    const user = userEvent.setup()
+    renderApp('/app/ws-personal/planejamento/metas')
+    await user.click(await screen.findByRole('button', { name: 'Criar meta' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nova meta' })
+    await user.type(within(dialog).getByLabelText('Nome'), 'Viagem')
+    await user.type(within(dialog).getByLabelText('Quanto juntar'), '6.000,00')
+    fireEvent.change(within(dialog).getByLabelText('Até quando'), { target: { value: '2027-12' } })
+    await user.click(within(dialog).getByRole('radio', { name: 'Já tenho um valor' }))
+    await user.type(within(dialog).getByLabelText('Quanto você já tem'), '1.000,00')
+    expect(text(dialog)).toContain('12 × R$ 384,62 e o último de R$ 384,56')
+    await user.click(within(dialog).getByRole('button', { name: 'Criar meta' }))
+    const card = await screen.findByRole('listitem', { name: 'Viagem' })
+    expect(text(card)).toContain('R$ 1.000,00 de R$ 6.000,00 (16%)')
+    expect(fakeState.goals[0]).toMatchObject({ initial_cents: 100000, plan_total_cents: 500000 })
+  })
+
+  it('guardar só na meta não lança movimentação', async () => {
+    seed()
+    fakeState.goals = [makeGoal({ id: 'g1', name: 'Viagem', target_cents: 600000 })]
+    const before = fakeState.transactions.length
+    const user = userEvent.setup()
+    renderApp('/app/ws-personal/planejamento/metas')
+    const card = await screen.findByRole('listitem', { name: 'Viagem' })
+    await user.click(within(card).getByRole('button', { name: 'Guardar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Guardar em “Viagem”' })
+    expect(within(dialog).getByLabelText('Valor')).toHaveValue('461,54')
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() =>
+      expect(text(screen.getByRole('listitem', { name: 'Viagem' }))).toContain(
+        'Este mês: R$ 461,54 de R$ 461,54',
+      ),
+    )
+    expect(text(screen.getByRole('listitem', { name: 'Viagem' }))).toContain('Guardado')
+    expect(fakeState.contributions).toMatchObject([
+      { goal_id: 'g1', amount_cents: 46154, contributed_on: '2026-12-24', transfer_id: null },
+    ])
+    expect(fakeState.transactions).toHaveLength(before)
+  })
+
+  it('guardar com transferência lança a transferência entre as contas', async () => {
+    seed()
+    fakeState.goals = [makeGoal({ id: 'g1', name: 'Viagem', target_cents: 600000 })]
+    const user = userEvent.setup()
+    renderApp('/app/ws-personal/planejamento/metas')
+    const card = await screen.findByRole('listitem', { name: 'Viagem' })
+    await user.click(within(card).getByRole('button', { name: 'Guardar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Guardar em “Viagem”' })
+    await user.click(within(dialog).getByRole('switch', { name: /Também lançar transferência/ }))
+    await pick(user, 'Sai de', 'Corrente')
+    // Cartão não aparece como opção.
+    await user.click(screen.getByRole('combobox', { name: 'Vai para' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      'Corrente',
+      'Reserva viagem',
+    ])
+    await user.click(screen.getByRole('option', { name: 'Reserva viagem' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(fakeState.contributions).toHaveLength(1))
+    const transfer = fakeState.transactions.find(
+      (t) => t.id === fakeState.contributions[0].transfer_id,
+    )
+    expect(transfer).toMatchObject({
+      type: 'transfer',
+      status: 'paid',
+      description: 'Meta: Viagem',
+      amount_cents: 46154,
+      account_id: 'bank',
+      destination_account_id: 'savings',
+    })
+  })
+
+  it('página do plano: mês atrasado, sugestão recalculada e desfazer depósito', async () => {
+    seed()
+    // Plano de R$ 6.000 de nov/2026 a out/2027 (12 × R$ 500). Em novembro guardou só R$ 200.
+    fakeState.goals = [
+      makeGoal({
+        id: 'g1',
+        name: 'Viagem',
+        target_cents: 600000,
+        target_month: '2027-10-01',
+        plan_start_month: '2026-11-01',
+        plan_total_cents: 600000,
+      }),
+    ]
+    fakeState.contributions = [
+      makeContribution({
+        id: 'c1',
+        goal_id: 'g1',
+        amount_cents: 20000,
+        contributed_on: '2026-11-20',
+      }),
+    ]
+    const user = userEvent.setup()
+    renderApp('/app/ws-personal/planejamento/metas/g1')
+    const table = await screen.findByRole('table')
+    const rows = within(table).getAllByRole('row')
+    expect(rows).toHaveLength(13)
+    expect(text(rows[1])).toMatch(/novembro de 2026\s*R\$ 500,00\s*R\$ 200,00\s*Atrasado/)
+    expect(text(rows[2])).toContain('este mês')
+    expect(text(rows[2])).toContain('Pendente')
+    // Faltam R$ 5.800 de dez a out (11 meses) → R$ 527,28.
+    const summary = screen.getByRole('region', { name: 'Resumo da meta' })
+    expect(text(summary)).toContain(
+      'Para chegar no prazo, guarde R$ 527,28 por mês daqui em diante.',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Desfazer depósito de 20/11/2026' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Desfazer depósito' }))
+    await waitFor(() => expect(fakeState.contributions[0].canceled_at).not.toBeNull())
+    expect(text(await screen.findByRole('listitem', { name: 'Depósito de 20/11/2026' }))).toContain(
+      'Desfeito',
+    )
+  })
+
+  it('concluir move para o histórico e reativar traz de volta', async () => {
     seed()
     fakeState.goals = [
-      makeGoal({ id: 'g1', name: 'Viagem', account_id: 'savings', target_cents: 100000 }),
+      makeGoal({ id: 'g1', name: 'Viagem', target_cents: 100000, initial_cents: 100000 }),
     ]
     const user = userEvent.setup()
     renderApp('/app/ws-personal/planejamento/metas')
@@ -234,27 +349,11 @@ describe('metas', () => {
     expect(text(card)).toContain('Alcançada')
     await user.click(within(card).getByRole('button', { name: 'Ações de “Viagem”' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Concluir meta' }))
-
     const history = await screen.findByRole('region', { name: 'Concluídas e arquivadas (1)' })
     expect(text(history)).toContain('Concluída')
-    expect(fakeState.goals[0].completed_at).not.toBeNull()
-
-    // Outra meta ativa ocupa a conta: reativar é recusado com mensagem clara.
-    fakeState.goals.push(makeGoal({ name: 'Reserva', account_id: 'savings' }))
     await user.click(within(history).getByRole('button', { name: 'Reativar Viagem' }))
-    expect(
-      await screen.findByText(/Essa conta já está ligada a outra meta ativa/),
-    ).toBeInTheDocument()
-  })
-
-  it('sem prazo mostra só quanto falta', async () => {
-    seed()
-    fakeState.goals = [
-      makeGoal({ name: 'Emergência', account_id: 'savings', target_cents: 1000000 }),
-    ]
-    renderApp('/app/ws-personal/planejamento/metas')
-    const card = await screen.findByRole('listitem', { name: 'Emergência' })
-    expect(text(card)).toContain('Faltam R$ 8.500,00 · sem prazo')
+    expect(await screen.findByRole('listitem', { name: 'Viagem' })).toBeInTheDocument()
+    expect(fakeState.goals[0].completed_at).toBeNull()
   })
 })
 

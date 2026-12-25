@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import type { AccountRow } from '@/features/accounts/types'
 import type { CategoryRow, TransactionRow } from '@/features/transactions/types'
 import type { RecurrenceRow } from '@/features/recurrences/types'
-import type { BudgetRow, GoalRow } from '@/features/planning/types'
+import type { BudgetRow, ContributionRow, GoalRow } from '@/features/planning/types'
 import { addMonths, addDays, todayInTimeZone, toIsoDate } from '@/lib/finance/dates'
 import { GENERATION_WINDOW_DAYS, recurrenceDates } from '@/features/recurrences/schedule'
 import { invoiceForPayment, invoiceForPurchase } from '@/features/cards/invoice'
@@ -40,6 +40,7 @@ export const fakeState = {
   generateCalls: 0,
   budgets: [] as BudgetRow[],
   goals: [] as GoalRow[],
+  contributions: [] as ContributionRow[],
 }
 
 const listeners = new Set<AuthListener>()
@@ -281,8 +282,10 @@ export function makeGoal(overrides: Partial<GoalRow> = {}): GoalRow {
     workspace_id: 'ws-personal',
     name: `Meta ${planningSeq}`,
     target_cents: 100000,
-    target_month: null,
-    account_id: 'acc-1',
+    target_month: '2027-12-01',
+    initial_cents: 0,
+    plan_start_month: '2026-12-01',
+    plan_total_cents: (overrides.target_cents ?? 100000) - (overrides.initial_cents ?? 0),
     completed_at: null,
     archived_at: null,
     created_by: 'user-1',
@@ -307,19 +310,54 @@ export function makeBudget(overrides: Partial<BudgetRow> = {}): BudgetRow {
   }
 }
 
-/** Mesmas regras do trigger private.validate_goal e do índice de uma meta ativa por conta. */
-function goalRuleError(row: GoalRow): { code: string; message?: string } | null {
-  const account = fakeState.accounts.find((a) => a.id === row.account_id)
-  if (account?.kind === 'credit_card') {
-    return { code: '22023', message: 'A meta precisa de uma conta de dinheiro, não de um cartão.' }
+export function makeContribution(overrides: Partial<ContributionRow> = {}): ContributionRow {
+  planningSeq += 1
+  return {
+    id: `contrib-${planningSeq}`,
+    workspace_id: 'ws-personal',
+    goal_id: 'goal-1',
+    amount_cents: 10000,
+    contributed_on: '2026-12-10',
+    transfer_id: null,
+    canceled_at: null,
+    created_by: 'user-1',
+    created_at: '2026-12-24T00:00:00Z',
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
   }
-  const active = (g: GoalRow) => g.completed_at === null && g.archived_at === null
-  if (
-    active(row) &&
-    fakeState.goals.some((g) => g.id !== row.id && g.account_id === row.account_id && active(g))
-  ) {
-    return { code: '23505' }
+}
+
+const fakeMonthStart = () => `${fakeToday().slice(0, 7)}-01`
+
+/**
+ * Mesmas regras do trigger private.validate_goal: valor inicial ≤ alvo, prazo não passado e
+ * plano refeito (início = mês atual; total = alvo − inicial − depósitos anteriores) ao criar
+ * ou ao mudar valor, valor inicial ou prazo.
+ */
+function applyGoalRules(
+  row: GoalRow,
+  previous?: GoalRow,
+): { code: string; message?: string } | null {
+  if (row.initial_cents > row.target_cents) {
+    return {
+      code: '22023',
+      message: 'O valor que você já tem não pode ser maior que o valor da meta.',
+    }
   }
+  const replan =
+    !previous ||
+    row.target_cents !== previous.target_cents ||
+    row.initial_cents !== previous.initial_cents ||
+    row.target_month !== previous.target_month
+  if (!replan) return null
+  if (row.target_month < fakeMonthStart()) {
+    return { code: '22023', message: 'O prazo não pode ser um mês que já passou.' }
+  }
+  const before = fakeState.contributions
+    .filter((c) => c.goal_id === row.id && !c.canceled_at && c.contributed_on < fakeMonthStart())
+    .reduce((sum, c) => sum + c.amount_cents, 0)
+  row.plan_start_month = fakeMonthStart()
+  row.plan_total_cents = Math.max(row.target_cents - row.initial_cents - before, 0)
   return null
 }
 
@@ -519,6 +557,13 @@ function query(table: string) {
       return { data: rows.map((r) => ({ ...r })), error: null }
     }
 
+    if (table === 'goal_contributions') {
+      const rows = (fakeState.contributions as unknown as Row[]).filter((r) =>
+        filters.every((f) => f(r)),
+      )
+      return { data: rows.map((r) => ({ ...r })), error: null }
+    }
+
     if (table === 'goals') {
       if (operation === 'select') {
         const rows = (fakeState.goals as unknown as Row[]).filter((r) => filters.every((f) => f(r)))
@@ -526,7 +571,7 @@ function query(table: string) {
       }
       if (operation === 'insert') {
         const row = makeGoal(payload as Partial<GoalRow>)
-        const rule = goalRuleError(row)
+        const rule = applyGoalRules(row)
         if (rule) return { data: null, error: rule }
         fakeState.goals.push(row)
         return { data: null, error: null }
@@ -534,7 +579,7 @@ function query(table: string) {
       const targets = fakeState.goals.filter((r) => filters.every((f) => f(r as unknown as Row)))
       for (const target of targets) {
         const next = { ...target, ...(payload as Partial<GoalRow>) }
-        const rule = goalRuleError(next)
+        const rule = applyGoalRules(next, target)
         if (rule) return { data: null, error: rule }
         Object.assign(target, next)
       }
@@ -666,6 +711,66 @@ export const fakeSupabase = {
       }
       return { data: group, error: null }
     }
+    if (fn === 'add_goal_contribution') {
+      // Mesma regra da função do banco: depósito e, com as duas contas, transferência paga.
+      const a = rawArgs as {
+        p_goal_id: string
+        p_amount_cents: number
+        p_contributed_on: string
+        p_from_account_id?: string
+        p_to_account_id?: string
+      }
+      const goal = fakeState.goals.find((g) => g.id === a.p_goal_id)
+      if (!goal)
+        return {
+          data: null,
+          error: { code: '22023', message: 'Meta não encontrada neste ambiente.' },
+        }
+      if (goal.completed_at || goal.archived_at) {
+        return {
+          data: null,
+          error: { code: '55000', message: 'Reative a meta para registrar depósitos.' },
+        }
+      }
+      let transferId: string | null = null
+      if (a.p_from_account_id && a.p_to_account_id) {
+        const transfer = makeTransaction({
+          workspace_id: goal.workspace_id,
+          type: 'transfer',
+          description: `Meta: ${goal.name}`,
+          amount_cents: a.p_amount_cents,
+          account_id: a.p_from_account_id,
+          destination_account_id: a.p_to_account_id,
+          occurred_on: a.p_contributed_on,
+          paid_on: a.p_contributed_on,
+        })
+        fakeState.transactions.push(transfer)
+        transferId = transfer.id
+      }
+      const row = makeContribution({
+        workspace_id: goal.workspace_id,
+        goal_id: goal.id,
+        amount_cents: a.p_amount_cents,
+        contributed_on: a.p_contributed_on,
+        transfer_id: transferId,
+      })
+      fakeState.contributions.push(row)
+      return { data: row.id, error: null }
+    }
+    if (fn === 'cancel_goal_contribution') {
+      const { p_contribution_id } = rawArgs as { p_contribution_id: string }
+      const row = fakeState.contributions.find((c) => c.id === p_contribution_id && !c.canceled_at)
+      if (!row) {
+        return {
+          data: null,
+          error: { code: '22023', message: 'Depósito não encontrado ou já desfeito.' },
+        }
+      }
+      row.canceled_at = '2026-12-24T12:00:00Z'
+      const transfer = fakeState.transactions.find((t) => t.id === row.transfer_id)
+      if (transfer && transfer.status !== 'canceled') transfer.status = 'canceled'
+      return { data: null, error: null }
+    }
     if (fn === 'set_category_budget') {
       // Mesma regra da função do banco: 1º dia do mês, uma linha por (categoria, mês).
       const a = rawArgs as {
@@ -763,6 +868,7 @@ export function resetFakeSupabase() {
   fakeState.generateCalls = 0
   fakeState.budgets = []
   fakeState.goals = []
+  fakeState.contributions = []
   planningSeq = 0
   recurrenceSeq = 0
   accountSeq = 0

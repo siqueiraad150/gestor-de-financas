@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { toYearMonth } from '@/lib/finance/dates'
+import { toIsoDate, toYearMonth } from '@/lib/finance/dates'
 import {
   parseMonthInput,
   validateBudgetForm,
+  validateContributionForm,
   validateGoalForm,
 } from '@/features/planning/validation'
 
@@ -35,32 +36,71 @@ describe('validateGoalForm', () => {
     name: ' Viagem  de férias ',
     target: '6.000,00',
     targetMonth: '12/2027',
-    accountId: 'acc',
+    startMode: 'zero' as const,
+    initial: '',
   }
-  it('normaliza o nome e converte valor e prazo', () => {
+  it('do zero: valor inicial 0', () => {
     expect(validateGoalForm(base, current)).toEqual({
       ok: true,
-      data: { name: 'Viagem de férias', target: 600000, targetMonth: '2027-12', accountId: 'acc' },
+      data: { name: 'Viagem de férias', target: 600000, targetMonth: '2027-12', initial: 0 },
     })
   })
-  it('prazo é opcional, mas não pode ter passado', () => {
-    const noDeadline = validateGoalForm({ ...base, targetMonth: '' }, current)
-    expect(noDeadline.ok && noDeadline.data.targetMonth).toBeNull()
+  it('com valor inicial: precisa ser positivo e até o valor da meta', () => {
+    const ok = validateGoalForm({ ...base, startMode: 'initial', initial: '1.000,00' }, current)
+    expect(ok.ok && ok.data.initial).toBe(100000)
+    expect(
+      validateGoalForm({ ...base, startMode: 'initial', initial: '7.000,00' }, current),
+    ).toMatchObject({
+      ok: false,
+      errors: { initial: 'O valor que você já tem não pode ser maior que o valor da meta.' },
+    })
+  })
+  it('prazo é obrigatório e não pode ter passado', () => {
+    expect(validateGoalForm({ ...base, targetMonth: '' }, current)).toMatchObject({
+      ok: false,
+      errors: { targetMonth: 'Informe o mês do prazo.' },
+    })
     expect(validateGoalForm({ ...base, targetMonth: '11/2026' }, current)).toMatchObject({
       ok: false,
       errors: { targetMonth: 'O prazo não pode ser um mês que já passou.' },
     })
   })
-  it('exige nome, valor e conta', () => {
-    const result = validateGoalForm(
-      { name: '', target: '', targetMonth: '', accountId: '' },
-      current,
-    )
-    expect(result.ok).toBe(false)
-    expect(Object.keys(result.ok ? {} : result.errors).sort()).toEqual([
-      'accountId',
-      'name',
-      'target',
-    ])
+})
+
+describe('validateContributionForm', () => {
+  const today = toIsoDate('2026-12-24')
+  const base = {
+    amount: '461,54',
+    on: '2026-12-24',
+    withTransfer: false,
+    fromAccountId: '',
+    toAccountId: '',
+  }
+  it('sem transferência: só valor e data (não futura)', () => {
+    expect(validateContributionForm(base, today)).toEqual({
+      ok: true,
+      data: { amount: 46154, on: '2026-12-24', transfer: null },
+    })
+    expect(validateContributionForm({ ...base, on: '2026-12-25' }, today)).toMatchObject({
+      ok: false,
+      errors: { on: 'A data não pode estar no futuro.' },
+    })
+  })
+  it('com transferência: duas contas diferentes', () => {
+    expect(
+      validateContributionForm(
+        { ...base, withTransfer: true, fromAccountId: 'a', toAccountId: 'a' },
+        today,
+      ),
+    ).toMatchObject({
+      ok: false,
+      errors: { toAccountId: 'Escolha uma conta diferente da de origem.' },
+    })
+    expect(
+      validateContributionForm(
+        { ...base, withTransfer: true, fromAccountId: 'a', toAccountId: 'b' },
+        today,
+      ),
+    ).toMatchObject({ ok: true, data: { transfer: { fromAccountId: 'a', toAccountId: 'b' } } })
   })
 })

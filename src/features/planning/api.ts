@@ -1,8 +1,15 @@
 import { toCents, type Cents } from '@/lib/finance/money'
-import { yearMonthOf, toIsoDate, type YearMonth } from '@/lib/finance/dates'
+import { yearMonthOf, toIsoDate, type IsoDate, type YearMonth } from '@/lib/finance/dates'
 import { supabase } from '@/lib/supabase/client'
 import type { ApiResult } from '@/features/workspaces/api'
-import type { BudgetEntry, Goal, GoalInput, GoalRow } from '@/features/planning/types'
+import type {
+  BudgetEntry,
+  Contribution,
+  ContributionRow,
+  Goal,
+  GoalInput,
+  GoalRow,
+} from '@/features/planning/types'
 
 const LOAD_ERROR =
   'Não foi possível carregar o planejamento. Verifique sua conexão e tente novamente.'
@@ -15,7 +22,7 @@ function errorMessage(error: { code?: string; message?: string }): string {
     case '55000':
       return error.message ?? SAVE_ERROR
     case '23505':
-      return 'Essa conta já está ligada a outra meta ativa. Escolha outra conta ou conclua a outra meta.'
+      return 'Já existe um registro igual. Atualize a página e tente novamente.'
     case '42501':
       return 'Você não tem permissão para alterar o planejamento deste ambiente.'
     case '23514':
@@ -74,8 +81,10 @@ function toGoal(row: GoalRow): Goal {
     id: row.id,
     name: row.name,
     target: toCents(row.target_cents),
-    targetMonth: row.target_month ? yearMonthOf(toIsoDate(row.target_month)) : null,
-    accountId: row.account_id,
+    targetMonth: yearMonthOf(toIsoDate(row.target_month)),
+    initial: toCents(row.initial_cents),
+    planStart: yearMonthOf(toIsoDate(row.plan_start_month)),
+    planTotal: toCents(row.plan_total_cents),
     completedAt: row.completed_at,
     archivedAt: row.archived_at,
   }
@@ -98,10 +107,11 @@ export async function listGoals(workspaceId: string): Promise<ApiResult<Goal[]>>
 const goalRow = (input: GoalInput) => ({
   name: input.name,
   target_cents: input.target,
-  target_month: input.targetMonth ? monthStart(input.targetMonth) : null,
-  account_id: input.accountId,
+  target_month: monthStart(input.targetMonth),
+  initial_cents: input.initial,
 })
 
+/** O banco grava o início e o total do plano (trigger validate_goal). */
 export async function createGoal(workspaceId: string, input: GoalInput): Promise<ApiResult<null>> {
   try {
     const { error } = await supabase
@@ -119,7 +129,7 @@ async function patchGoal(
   changes: Partial<
     Pick<
       GoalRow,
-      'name' | 'target_cents' | 'target_month' | 'account_id' | 'completed_at' | 'archived_at'
+      'name' | 'target_cents' | 'target_month' | 'initial_cents' | 'completed_at' | 'archived_at'
     >
   >,
 ): Promise<ApiResult<null>> {
@@ -133,6 +143,7 @@ async function patchGoal(
   }
 }
 
+/** Mudar valor, valor inicial ou prazo refaz o plano a partir do mês atual (no banco). */
 export const updateGoal = (id: string, input: GoalInput) => patchGoal(id, goalRow(input))
 
 /** A data é gravada pelo banco; aqui só se marca/desmarca. */
@@ -141,3 +152,67 @@ export const setGoalCompleted = (id: string, completed: boolean) =>
   patchGoal(id, { completed_at: mark(completed) })
 export const setGoalArchived = (id: string, archived: boolean) =>
   patchGoal(id, { archived_at: mark(archived) })
+
+const toContribution = (row: ContributionRow): Contribution => ({
+  id: row.id,
+  goalId: row.goal_id,
+  amount: toCents(row.amount_cents),
+  on: toIsoDate(row.contributed_on),
+  transferId: row.transfer_id,
+  canceled: row.canceled_at !== null,
+})
+
+/** Depósitos de todas as metas do ambiente (inclusive desfeitos, para o histórico). */
+export async function listContributions(workspaceId: string): Promise<ApiResult<Contribution[]>> {
+  try {
+    const { data, error } = await supabase
+      .from('goal_contributions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .order('contributed_on')
+    if (error) return { ok: false, message: LOAD_ERROR }
+    return { ok: true, data: data.map(toContribution) }
+  } catch {
+    return { ok: false, message: LOAD_ERROR }
+  }
+}
+
+export interface ContributionInput {
+  goalId: string
+  amount: Cents
+  on: IsoDate
+  /** Lançar junto uma transferência entre duas contas suas (opcional). */
+  transfer: { fromAccountId: string; toAccountId: string } | null
+}
+
+/** Depósito (e transferência, se pedida) numa única operação no banco. */
+export async function addContribution(input: ContributionInput): Promise<ApiResult<null>> {
+  try {
+    const { error } = await supabase.rpc('add_goal_contribution', {
+      p_goal_id: input.goalId,
+      p_amount_cents: input.amount,
+      p_contributed_on: input.on,
+      ...(input.transfer
+        ? {
+            p_from_account_id: input.transfer.fromAccountId,
+            p_to_account_id: input.transfer.toAccountId,
+          }
+        : {}),
+    })
+    if (error) return { ok: false, message: errorMessage(error) }
+    return { ok: true, data: null }
+  } catch {
+    return { ok: false, message: SAVE_ERROR }
+  }
+}
+
+/** Desfaz o depósito (fica no histórico) e cancela a transferência ligada. */
+export async function cancelContribution(id: string): Promise<ApiResult<null>> {
+  try {
+    const { error } = await supabase.rpc('cancel_goal_contribution', { p_contribution_id: id })
+    if (error) return { ok: false, message: errorMessage(error) }
+    return { ok: true, data: null }
+  } catch {
+    return { ok: false, message: SAVE_ERROR }
+  }
+}

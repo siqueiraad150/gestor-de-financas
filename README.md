@@ -458,14 +458,17 @@ Rotas `/app/:workspaceId/planejamento` (orçamento do mês, `?mes=AAAA-MM`) e `/
   - gasto = despesas pagas no mês pela data do pagamento (compra no cartão: data da compra); pendentes aparecem à parte ("a pagar; se pagar, sobram R$ X"); transferências, pagamento de fatura e canceladas não entram;
   - situação: até 80% "No limite", de 80% a 100% "Perto do limite", acima de 100% "Estourou", sempre com ícone e texto;
   - exemplo: limite R$ 800, R$ 650 pagos e R$ 100 pendentes → "R$ 650,00 de R$ 800,00 (81%) · Perto do limite · sobram R$ 150,00; se pagar, sobram R$ 50,00".
-- **Metas**:
-  - nome, valor-alvo, prazo opcional (mês) e uma conta de dinheiro vinculada; progresso = saldo atual da conta; guardar = transferir para ela (não é despesa);
-  - uma meta ativa por conta; cartão não pode ser a conta da meta;
-  - por mês = o que falta ÷ meses até o prazo, contando o atual, arredondado para cima (R$ 6.000 até dez/2027 com R$ 1.500 em dez/2026 → R$ 346,16/mês);
-  - situações: Em andamento, Alcançada, Prazo vencido, Concluída, Arquivada; concluir e arquivar podem ser desfeitos (Reativar).
+- **Metas** (regra revista em 2026-12-25, migrations `20261226140000` e `20261226141000`):
+  - nome, valor-alvo e prazo (obrigatório); começa do zero ou com um valor que o usuário já tem (não olha saldo de conta);
+  - o sistema monta o plano mês a mês: o que falta ÷ meses até o prazo (contando o atual), valor igual arredondado para cima e o último mês com o ajuste — R$ 6.000 do zero em 13 meses = 12 × R$ 461,54 + R$ 461,52; já com R$ 1.000 = 12 × R$ 384,62 + R$ 384,56;
+  - "Guardar" registra um depósito no mês da data; opcionalmente lança junto uma transferência paga entre duas contas (não é despesa); desfazer cancela o depósito e a transferência, sem apagar;
+  - cada mês mostra previsto × guardado: Guardado, Parcial, Pendente ou Atrasado; a meta mostra também a sugestão recalculada ("guarde R$ X por mês daqui em diante");
+  - editar valor, valor inicial ou prazo refaz o plano a partir do mês atual, descontando o que já foi guardado;
+  - situações: Em andamento, Alcançada, Prazo vencido, Concluída, Arquivada; concluir e arquivar podem ser desfeitos;
+  - página do plano em `/planejamento/metas/:goalId`; testes em `009_goals_plan.sql`.
 - **Visão geral** (Pessoal): painel "Orçamento do mês" só com as categorias perto do limite ou estouradas.
-- **Banco** (migration `20261226120000_planning.sql`): tabelas `category_budgets` (uma linha por categoria e mês de início) e `goals`, função `set_category_budget` (`security invoker`), RLS por papel, histórico no `audit_log`; testes em `008_planning.sql`.
-- **Limitações**: o "saldo previsto" e o resultado do mês não consideram metas; uma conta guarda uma meta por vez; não há orçamento para receitas nem no ambiente MEI.
+- **Banco** (migration `20261226120000_planning.sql`): tabela `category_budgets` (uma linha por categoria e mês de início), função `set_category_budget` (`security invoker`), RLS por papel, histórico no `audit_log`; testes em `008_planning.sql`. Metas: `goals` e `goal_contributions`, funções `add_goal_contribution` e `cancel_goal_contribution` (atômicas, `security invoker`).
+- **Limitações**: o "saldo previsto" e o resultado do mês não consideram metas; depósito sem transferência é só um registro (o dinheiro continua onde está); não há orçamento para receitas nem no ambiente MEI.
 
 ### Cartões e faturas (Fase 3)
 

@@ -1,5 +1,5 @@
 import type { Cents } from '@/lib/finance/money'
-import type { YearMonth } from '@/lib/finance/dates'
+import type { IsoDate, YearMonth } from '@/lib/finance/dates'
 import type { Tables } from '@/lib/supabase/database.types'
 
 export type BudgetRow = Tables<'category_budgets'>
@@ -13,13 +13,20 @@ export interface BudgetEntry {
   limit: Cents | null
 }
 
+export type ContributionRow = Tables<'goal_contributions'>
+
 export interface Goal {
   id: string
   name: string
   target: Cents
-  /** Prazo (mês), opcional. */
-  targetMonth: YearMonth | null
-  accountId: string
+  /** Prazo (mês), obrigatório. */
+  targetMonth: YearMonth
+  /** Quanto já havia guardado ao criar (0 = começou do zero). */
+  initial: Cents
+  /** Primeiro mês do plano (criação ou última mudança de valor/prazo). */
+  planStart: YearMonth
+  /** Valor distribuído pelo plano de planStart até targetMonth. */
+  planTotal: Cents
   completedAt: string | null
   archivedAt: string | null
 }
@@ -27,6 +34,17 @@ export interface Goal {
 export interface GoalInput {
   name: string
   target: Cents
-  targetMonth: YearMonth | null
-  accountId: string
+  targetMonth: YearMonth
+  initial: Cents
+}
+
+/** Depósito na meta (desfazer = cancelado, continua no histórico). */
+export interface Contribution {
+  id: string
+  goalId: string
+  amount: Cents
+  on: IsoDate
+  /** Transferência lançada junto, se houver. */
+  transferId: string | null
+  canceled: boolean
 }

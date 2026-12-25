@@ -5,8 +5,8 @@ import type { Account } from '@/features/accounts/types'
 import { listCategories, listTransactions } from '@/features/transactions/api'
 import type { Category, Transaction } from '@/features/transactions/types'
 import { ensureRecurrencesGenerated } from '@/features/recurrences/sync'
-import { listBudgetEntries, listGoals } from '@/features/planning/api'
-import type { BudgetEntry, Goal } from '@/features/planning/types'
+import { listBudgetEntries, listContributions, listGoals } from '@/features/planning/api'
+import type { BudgetEntry, Contribution, Goal } from '@/features/planning/types'
 
 export interface PlanningData {
   accounts: Account[]
@@ -15,6 +15,7 @@ export interface PlanningData {
   monthTransactions: Transaction[]
   budgetEntries: BudgetEntry[]
   goals: Goal[]
+  contributions: Contribution[]
 }
 
 export type PlanningState =
@@ -25,14 +26,16 @@ export type PlanningState =
 async function load(workspaceId: string, month: YearMonth): Promise<PlanningState> {
   // Contas recorrentes do mês entram como pendentes no orçamento.
   await ensureRecurrencesGenerated(workspaceId)
-  const [accounts, categories, transactions, budgetEntries, goals] = await Promise.all([
-    listAccounts(workspaceId),
-    listCategories(workspaceId),
-    listTransactions(workspaceId, monthRange(month)),
-    listBudgetEntries(workspaceId),
-    listGoals(workspaceId),
-  ])
-  for (const r of [accounts, categories, transactions, budgetEntries, goals]) {
+  const [accounts, categories, transactions, budgetEntries, goals, contributions] =
+    await Promise.all([
+      listAccounts(workspaceId),
+      listCategories(workspaceId),
+      listTransactions(workspaceId, monthRange(month)),
+      listBudgetEntries(workspaceId),
+      listGoals(workspaceId),
+      listContributions(workspaceId),
+    ])
+  for (const r of [accounts, categories, transactions, budgetEntries, goals, contributions]) {
     if (!r.ok) return { status: 'error', message: r.message }
   }
   return {
@@ -43,6 +46,7 @@ async function load(workspaceId: string, month: YearMonth): Promise<PlanningStat
       monthTransactions: transactions.ok ? transactions.data : [],
       budgetEntries: budgetEntries.ok ? budgetEntries.data : [],
       goals: goals.ok ? goals.data : [],
+      contributions: contributions.ok ? contributions.data : [],
     },
   }
 }

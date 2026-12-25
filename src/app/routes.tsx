@@ -12,6 +12,7 @@ import { CardsRoute } from '@/features/cards/CardsRoute'
 import { CardRoute } from '@/features/cards/CardRoute'
 import { BudgetRoute } from '@/features/planning/BudgetRoute'
 import { GoalsRoute } from '@/features/planning/GoalsRoute'
+import { GoalRoute } from '@/features/planning/GoalRoute'
 import { ReportsRoute } from '@/features/reports/ReportsRoute'
 import { SettingsRoute } from '@/features/settings/SettingsRoute'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
                   { path: 'cartoes/:cardId', element: <CardRoute /> },
                   { path: 'planejamento', element: <BudgetRoute /> },
                   { path: 'planejamento/metas', element: <GoalsRoute /> },
+                  { path: 'planejamento/metas/:goalId', element: <GoalRoute /> },
                   { path: 'relatorios', element: <ReportsRoute /> },
                   { path: 'configuracoes', element: <SettingsRoute /> },
                 ],

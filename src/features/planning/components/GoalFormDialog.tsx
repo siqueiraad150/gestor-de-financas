@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Calculator } from 'lucide-react'
+import { CalendarRange } from 'lucide-react'
 import { toast } from 'sonner'
 import { MoneyValue } from '@/components/shared/MoneyValue'
+import { SegmentedControl } from '@/components/shared/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,20 +15,12 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
-import { formatBRL, formatCentsForInput, parseBRL } from '@/lib/finance/money'
+import { formatCentsForInput, parseBRL, toCents, ZERO_CENTS, type Cents } from '@/lib/finance/money'
 import { formatYearMonthBR, yearMonthOf, type IsoDate } from '@/lib/finance/dates'
 import { FormAlert } from '@/features/auth/components/FormAlert'
-import type { Account } from '@/features/accounts/types'
 import { createGoal, updateGoal } from '@/features/planning/api'
-import { goalProgress } from '@/features/planning/goals'
+import { planSchedule, planSummary } from '@/features/planning/goals'
 import type { Goal } from '@/features/planning/types'
 import {
   GOAL_NAME_MAX,
@@ -35,6 +28,7 @@ import {
   validateGoalForm,
   type GoalFormErrors,
   type GoalFormValues,
+  type StartMode,
 } from '@/features/planning/validation'
 
 interface GoalFormDialogProps {
@@ -42,9 +36,9 @@ interface GoalFormDialogProps {
   onOpenChange: (open: boolean) => void
   workspaceId: string
   today: IsoDate
-  /** Contas de dinheiro que podem guardar a meta (ativas e sem outra meta ativa). */
-  accounts: Account[]
   goal?: Goal
+  /** Só na edição: depósitos feitos antes do mês atual (descontados do novo plano). */
+  savedBeforeCurrent?: Cents
   onSaved: () => void | Promise<void>
 }
 
@@ -58,11 +52,16 @@ export function GoalFormDialog({ open, onOpenChange, ...props }: GoalFormDialogP
   )
 }
 
+const START_OPTIONS = [
+  { value: 'zero', label: 'Começar do zero' },
+  { value: 'initial', label: 'Já tenho um valor' },
+] as const
+
 function GoalForm({
   workspaceId,
   today,
-  accounts,
   goal,
+  savedBeforeCurrent = ZERO_CENTS,
   onSaved,
   onDone,
 }: Omit<GoalFormDialogProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
@@ -70,42 +69,36 @@ function GoalForm({
     name: goal?.name ?? '',
     target: goal ? formatCentsForInput(goal.target) : '',
     targetMonth: goal?.targetMonth ?? '',
-    accountId: goal?.accountId ?? '',
+    startMode: goal && goal.initial > 0 ? 'initial' : 'zero',
+    initial: goal && goal.initial > 0 ? formatCentsForInput(goal.initial) : '',
   }))
   const [errors, setErrors] = useState<GoalFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const currentMonth = yearMonthOf(today)
 
-  function update(field: keyof GoalFormValues, value: string) {
+  function update<K extends keyof GoalFormValues>(field: K, value: GoalFormValues[K]) {
     setValues((v) => ({ ...v, [field]: value }))
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }))
   }
 
-  // Prévia do quanto guardar por mês (mesmo cálculo da lista).
-  const account = accounts.find((a) => a.id === values.accountId)
+  // Prévia do plano: mesmo cálculo do banco (do mês atual até o prazo).
   const target = parseBRL(values.target)
+  const initial = values.startMode === 'initial' ? parseBRL(values.initial) : null
   const month = parseMonthInput(values.targetMonth)
-  const preview =
-    account && target.ok && target.value > 0 && month && month >= yearMonthOf(today)
-      ? goalProgress(
-          {
-            id: '',
-            name: '',
-            target: target.value,
-            targetMonth: month,
-            accountId: account.id,
-            completedAt: null,
-            archivedAt: null,
-          },
-          account.currentBalance,
-          today,
-        )
+  const toPlan =
+    target.ok && (!initial || initial.ok)
+      ? target.value - (initial?.ok ? initial.value : 0) - savedBeforeCurrent
+      : null
+  const plan =
+    toPlan !== null && toPlan > 0 && month && month >= currentMonth
+      ? planSummary(planSchedule(toCents(toPlan), currentMonth, month))
       : null
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
-    const validation = validateGoalForm(values, yearMonthOf(today))
+    const validation = validateGoalForm(values, currentMonth)
     if (!validation.ok) {
       setErrors(validation.errors)
       return
@@ -120,7 +113,7 @@ function GoalForm({
       return
     }
     await onSaved()
-    toast.success(goal ? 'Meta atualizada' : 'Meta criada')
+    toast.success(goal ? 'Meta atualizada' : 'Meta criada com o plano mês a mês')
     onDone()
   }
 
@@ -129,13 +122,36 @@ function GoalForm({
   const describedBy = (field: keyof GoalFormValues, hint?: string) =>
     [errors[field] ? `goal-${field}-error` : null, hint].filter(Boolean).join(' ') || undefined
 
+  const moneyInput = (id: string, field: 'target' | 'initial', hint?: string) => (
+    <div className="relative">
+      <span
+        aria-hidden="true"
+        className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center"
+      >
+        R$
+      </span>
+      <Input
+        id={id}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="0,00"
+        className="numeric pl-10"
+        value={values[field]}
+        onChange={(e) => update(field, e.target.value)}
+        aria-invalid={!!errors[field]}
+        aria-describedby={describedBy(field, hint)}
+      />
+    </div>
+  )
+
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-5">
       <DialogHeader>
         <DialogTitle>{goal ? `Editar “${goal.name}”` : 'Nova meta'}</DialogTitle>
         <DialogDescription>
-          O progresso é o saldo da conta escolhida. Para guardar, faça uma transferência para ela:
-          transferência não é despesa, então o resultado do mês não muda.
+          {goal
+            ? 'Mudar o valor ou o prazo refaz o plano a partir deste mês. O que você já guardou continua contando.'
+            : 'O sistema divide o valor pelos meses até o prazo. A cada mês você registra quanto guardou.'}
         </DialogDescription>
       </DialogHeader>
 
@@ -156,94 +172,76 @@ function GoalForm({
           {fieldError('name')}
         </Field>
 
-        <Field data-invalid={!!errors.target}>
-          <FieldLabel htmlFor="goal-target">Quanto juntar</FieldLabel>
-          <div className="relative">
-            <span
-              aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center"
-            >
-              R$
-            </span>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field data-invalid={!!errors.target}>
+            <FieldLabel htmlFor="goal-target">Quanto juntar</FieldLabel>
+            {moneyInput('goal-target', 'target')}
+            {fieldError('target')}
+          </Field>
+          <Field data-invalid={!!errors.targetMonth}>
+            <FieldLabel htmlFor="goal-month">Até quando</FieldLabel>
             <Input
-              id="goal-target"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0,00"
-              className="numeric pl-10"
-              value={values.target}
-              onChange={(e) => update('target', e.target.value)}
-              aria-invalid={!!errors.target}
-              aria-describedby={describedBy('target')}
+              id="goal-month"
+              type="month"
+              placeholder="MM/AAAA"
+              className="numeric"
+              min={currentMonth}
+              value={values.targetMonth}
+              onChange={(e) => update('targetMonth', e.target.value)}
+              aria-invalid={!!errors.targetMonth}
+              aria-describedby={describedBy('targetMonth')}
             />
-          </div>
-          {fieldError('target')}
-        </Field>
+            {fieldError('targetMonth')}
+          </Field>
+        </div>
 
-        <Field data-invalid={!!errors.targetMonth}>
-          <FieldLabel htmlFor="goal-month">Prazo (opcional)</FieldLabel>
-          <Input
-            id="goal-month"
-            type="month"
-            placeholder="MM/AAAA"
-            className="numeric"
-            min={yearMonthOf(today)}
-            value={values.targetMonth}
-            onChange={(e) => update('targetMonth', e.target.value)}
-            aria-invalid={!!errors.targetMonth}
-            aria-describedby={describedBy('targetMonth', 'goal-month-hint')}
+        <Field data-invalid={!!errors.initial}>
+          <span className="text-sm font-medium" aria-hidden="true">
+            Você já tem algum valor guardado para esta meta?
+          </span>
+          <SegmentedControl<StartMode>
+            label="Você já tem algum valor guardado para esta meta?"
+            options={START_OPTIONS}
+            value={values.startMode}
+            onChange={(v) => update('startMode', v)}
+            className="w-full [&>*]:flex-1"
           />
-          <FieldDescription id="goal-month-hint">
-            Mês em que você quer ter o valor. Sem prazo, a meta só mostra quanto falta.
-          </FieldDescription>
-          {fieldError('targetMonth')}
+          {values.startMode === 'initial' && (
+            <>
+              <FieldLabel htmlFor="goal-initial" className="mt-2">
+                Quanto você já tem
+              </FieldLabel>
+              {moneyInput('goal-initial', 'initial', 'goal-initial-hint')}
+              <FieldDescription id="goal-initial-hint">
+                Entra como ponto de partida. Não muda o saldo de nenhuma conta.
+              </FieldDescription>
+            </>
+          )}
+          {fieldError('initial')}
         </Field>
 
-        <Field data-invalid={!!errors.accountId}>
-          <FieldLabel htmlFor="goal-account">Onde o dinheiro fica guardado</FieldLabel>
-          <Select
-            value={values.accountId || undefined}
-            onValueChange={(v) => update('accountId', v)}
-          >
-            <SelectTrigger
-              id="goal-account"
-              className="w-full"
-              aria-invalid={!!errors.accountId}
-              aria-describedby={describedBy('accountId', 'goal-account-hint')}
-            >
-              <SelectValue placeholder="Escolha a conta" />
-            </SelectTrigger>
-            <SelectContent>
-              {accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name} · {formatBRL(a.currentBalance)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldDescription id="goal-account-hint">
-            De preferência uma conta só para isso, como uma poupança. Cada conta guarda uma meta
-            ativa por vez.
-          </FieldDescription>
-          {fieldError('accountId')}
-        </Field>
-
-        {preview && (
+        {plan && month && (
           <p aria-live="polite" className="bg-muted flex items-start gap-2 rounded-lg p-3 text-sm">
-            <Calculator
+            <CalendarRange
               className="text-muted-foreground mt-0.5 size-4 shrink-0"
               aria-hidden="true"
             />
-            {preview.monthly !== null ? (
-              <span>
-                Faltam <MoneyValue cents={preview.remaining} className="font-semibold" />. Guardando{' '}
-                <MoneyValue cents={preview.monthly} className="font-semibold" /> por mês, você chega
-                lá em {formatYearMonthBR(month!)} ({preview.monthsLeft}{' '}
-                {preview.monthsLeft === 1 ? 'mês' : 'meses'}, contando este).
-              </span>
-            ) : (
-              <span>A conta já tem o valor da meta.</span>
-            )}
+            <span>
+              Plano de {plan.count} {plan.count === 1 ? 'mês' : 'meses'}, de{' '}
+              {formatYearMonthBR(currentMonth)} a {formatYearMonthBR(month)}:{' '}
+              {plan.count === 1 ? (
+                <MoneyValue cents={plan.last} className="font-semibold" />
+              ) : plan.regular === plan.last ? (
+                <>
+                  <MoneyValue cents={plan.regular} className="font-semibold" /> por mês.
+                </>
+              ) : (
+                <>
+                  {plan.count - 1} × <MoneyValue cents={plan.regular} className="font-semibold" /> e
+                  o último de <MoneyValue cents={plan.last} className="font-semibold" />.
+                </>
+              )}
+            </span>
           </p>
         )}
       </FieldGroup>
