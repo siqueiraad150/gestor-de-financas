@@ -12,6 +12,8 @@ import {
   CreditCard,
   Repeat,
   Search,
+  Paperclip,
+  FileText,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -54,6 +56,14 @@ import { TransactionFormDialog } from '@/features/transactions/components/Transa
 import { CancelTransactionDialog } from '@/features/transactions/components/CancelTransactionDialog'
 import { MonthNav } from '@/components/shared/MonthNav'
 import { MovementsTabs } from '@/features/transactions/components/MovementsTabs'
+import { ExportMenu } from '@/features/exports/ExportMenu'
+import {
+  UploadDocumentDialog,
+  type AttachTarget,
+} from '@/features/documents/components/UploadDocumentDialog'
+import { openDocument } from '@/features/documents/openDocument'
+import type { FinanceDocument } from '@/features/documents/types'
+import { transactionExportOptions } from '@/features/exports/transactionExports'
 import {
   displayStatus,
   groupByDay,
@@ -113,12 +123,17 @@ export function TransactionsRoute() {
         title="Movimentações"
         description="Receitas, despesas e transferências do mês. O realizado conta pela data do pagamento; o que está pendente aparece separado."
         actions={
-          hasActiveAccounts && (
-            <Button size="lg" onClick={() => setForm({ open: true })}>
-              <Plus data-icon="inline-start" aria-hidden="true" />
-              Nova movimentação
-            </Button>
-          )
+          <>
+            {state.status === 'ready' && state.data.transactions.length > 0 && (
+              <ExportMenu options={transactionExportOptions(workspace.id, month, state.data)} />
+            )}
+            {hasActiveAccounts && (
+              <Button size="lg" onClick={() => setForm({ open: true })}>
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                Nova movimentação
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -183,6 +198,10 @@ function TransactionsContent({
   const [accountFilter, setAccountFilter] = useState<string>(ALL)
   const [search, setSearch] = useState('')
   const [canceling, setCanceling] = useState<Transaction | null>(null)
+  const [attaching, setAttaching] = useState<AttachTarget | null>(null)
+  const workspace = useCurrentWorkspace()
+  // Documentos existem só no Pessoal por ora (a área do MEI virá com Notas fiscais).
+  const canAttach = workspace.kind === 'personal'
 
   const accountsById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts])
   const categoriesById = useMemo(
@@ -344,6 +363,17 @@ function TransactionsContent({
                         onEdit={() => onEdit(t)}
                         onMarkPaid={() => markPaid(t)}
                         onCancel={() => setCanceling(t)}
+                        documents={data.documentsByTransaction.get(t.id) ?? []}
+                        onAttach={
+                          canAttach
+                            ? () =>
+                                setAttaching({
+                                  id: t.id,
+                                  description: t.description,
+                                  date: t.paidOn ?? t.occurredOn,
+                                })
+                            : undefined
+                        }
                       />
                     </motion.li>
                   ))}
@@ -358,6 +388,14 @@ function TransactionsContent({
         transaction={canceling}
         onOpenChange={(open) => !open && setCanceling(null)}
         onCanceled={reload}
+      />
+      <UploadDocumentDialog
+        open={attaching !== null}
+        onOpenChange={(open) => !open && setAttaching(null)}
+        workspaceId={workspace.id}
+        today={today}
+        attachTo={attaching ?? undefined}
+        onSaved={reload}
       />
     </div>
   )
@@ -471,6 +509,8 @@ function TransactionRow({
   onEdit,
   onMarkPaid,
   onCancel,
+  documents,
+  onAttach,
 }: {
   transaction: Transaction
   status: DisplayStatus
@@ -480,6 +520,9 @@ function TransactionRow({
   onEdit: () => void
   onMarkPaid: () => void
   onCancel: () => void
+  documents: FinanceDocument[]
+  /** Ausente = não dá para anexar aqui. */
+  onAttach?: () => void
 }) {
   const info = transactionTypeInfo[t.type]
   const Icon = info.icon
@@ -555,6 +598,14 @@ function TransactionRow({
             <StatusLabel status={status} />
           )}
           {dateHint && <span>{dateHint}</span>}
+          {documents.length > 0 && (
+            <span className="inline-flex items-center gap-1" title="Tem comprovante anexado">
+              <Paperclip className="size-3" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">
+                {documents.length === 1 ? 'Comprovante' : `${documents.length} documentos`}
+              </span>
+            </span>
+          )}
         </p>
       </div>
 
@@ -591,6 +642,18 @@ function TransactionRow({
               <Pencil aria-hidden="true" />
               Editar
             </DropdownMenuItem>
+            {documents.map((doc) => (
+              <DropdownMenuItem key={doc.id} onSelect={() => void openDocument(doc)}>
+                <FileText aria-hidden="true" />
+                {documents.length === 1 ? 'Ver comprovante' : `Abrir “${doc.name}”`}
+              </DropdownMenuItem>
+            ))}
+            {onAttach && (
+              <DropdownMenuItem onSelect={onAttach}>
+                <Paperclip aria-hidden="true" />
+                Anexar comprovante
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem variant="destructive" onSelect={onCancel}>
               <Ban aria-hidden="true" />
               Cancelar lançamento

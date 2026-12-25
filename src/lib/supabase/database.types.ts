@@ -198,6 +198,67 @@ export type Database = {
           },
         ]
       }
+      documents: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_on: string
+          id: string
+          kind: Database["public"]["Enums"]["document_kind"]
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path: string
+          transaction_id: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_on: string
+          id?: string
+          kind?: Database["public"]["Enums"]["document_kind"]
+          mime_type?: string
+          name: string
+          size_bytes?: number
+          storage_path: string
+          transaction_id?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_on?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["document_kind"]
+          mime_type?: string
+          name?: string
+          size_bytes?: number
+          storage_path?: string
+          transaction_id?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       goal_contributions: {
         Row: {
           amount_cents: number
@@ -768,6 +829,7 @@ export type Database = {
         | "other"
         | "credit_card"
       category_kind: "income" | "expense"
+      document_kind: "receipt" | "invoice" | "contract" | "other"
       recurrence_frequency: "monthly" | "yearly"
       transaction_status: "pending" | "paid" | "canceled"
       transaction_type: "income" | "expense" | "transfer"
@@ -909,6 +971,7 @@ export const Constants = {
         "credit_card",
       ],
       category_kind: ["income", "expense"],
+      document_kind: ["receipt", "invoice", "contract", "other"],
       recurrence_frequency: ["monthly", "yearly"],
       transaction_status: ["pending", "paid", "canceled"],
       transaction_type: ["income", "expense", "transfer"],

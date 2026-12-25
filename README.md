@@ -448,6 +448,21 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Documentos e exportações (Fase 3)
+
+Rota `/app/:workspaceId/documentos` (só no ambiente Pessoal por ora), em `src/features/documents`; exportações em `src/features/exports` e `src/lib/finance/csv.ts`.
+
+- **Documentos** (regras aprovadas em 2026-12-25):
+  - PDF, JPG, PNG ou WEBP de até 10 MB (HEIC ainda não); o app confere antes de enviar e o bucket confere de novo no servidor;
+  - nome, tipo (Comprovante, Nota fiscal, Contrato, Outro), data do documento e, opcionalmente, a movimentação ligada;
+  - lista por mês (pela data do documento), filtro por tipo, busca no nome em todos os meses, espaço usado no ambiente (sem cota por enquanto);
+  - abrir e baixar usam links temporários de 60 segundos; o arquivo nunca fica público;
+  - em Movimentações, o menu da linha tem "Anexar comprovante" e "Ver comprovante", e a linha mostra um clipe quando há anexo;
+  - excluir apaga de vez o arquivo e o registro, depois de confirmação; o histórico (`audit_log`) guarda só nome, tipo, tamanho, quem e quando; excluir o documento não mexe na movimentação.
+- **Banco** (migration `20261226160000_documents.sql`): bucket privado `documents` (limite de tamanho e tipos no próprio bucket), arquivos em `<workspace_id>/<id>.<ext>`; políticas no `storage.objects` (ver: membros; enviar e excluir: dono ou editor; sem substituir arquivo); tabela `documents` com tipo e tamanho copiados do Storage pelo gatilho (não vêm do navegador), conferência da pasta do ambiente e da movimentação do mesmo ambiente; RLS por papel; testes em `010_documents.sql`.
+- **Exportar CSV**: em Movimentações, o mês exibido ou o ano inteiro; em Relatórios, a tabela do ano com o total e os totais por categoria. Formato para Excel/Planilhas em pt-BR: separador `;`, vírgula decimal sem milhar (`-1500,00`), datas `DD/MM/AAAA`, UTF-8 com BOM; despesas saem negativas, receitas positivas e transferências sem sinal; inclui canceladas com a coluna Situação; texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo (proteção contra fórmula).
+- **Limitações**: o conteúdo do arquivo não é inspecionado (só tipo declarado e tamanho); um link aberto antes da exclusão pode continuar funcionando até vencer (no máximo 60 s); não há troca de arquivo (exclui e envia de novo); exportação em PDF e backup completo (LGPD) ficam para depois; no MEI, documentos virão com o módulo de Notas fiscais.
+
 ### Planejamento: orçamento e metas (Fase 3)
 
 Rotas `/app/:workspaceId/planejamento` (orçamento do mês, `?mes=AAAA-MM`) e `/planejamento/metas`, só no ambiente Pessoal, em `src/features/planning`:

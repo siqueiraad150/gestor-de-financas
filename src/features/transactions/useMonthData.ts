@@ -5,11 +5,15 @@ import type { Account } from '@/features/accounts/types'
 import { listCategories, listTransactions } from '@/features/transactions/api'
 import type { Category, Transaction } from '@/features/transactions/types'
 import { ensureRecurrencesGenerated } from '@/features/recurrences/sync'
+import { listDocumentsForTransactions } from '@/features/documents/api'
+import type { FinanceDocument } from '@/features/documents/types'
 
 export interface MonthData {
   transactions: Transaction[]
   accounts: Account[]
   categories: Category[]
+  /** Documentos ligados a cada movimentação do mês (vazio se não deu para carregar). */
+  documentsByTransaction: Map<string, FinanceDocument[]>
 }
 
 export type MonthDataState =
@@ -28,12 +32,25 @@ async function load(workspaceId: string, month: YearMonth): Promise<MonthDataSta
   if (!transactions.ok) return { status: 'error', message: transactions.message }
   if (!accounts.ok) return { status: 'error', message: accounts.message }
   if (!categories.ok) return { status: 'error', message: categories.message }
+  // Anexos não impedem a tela: se falharem, a lista aparece sem o clipe.
+  const documents = await listDocumentsForTransactions(
+    workspaceId,
+    transactions.data.map((t) => t.id),
+  )
+  const documentsByTransaction = new Map<string, FinanceDocument[]>()
+  for (const doc of documents.ok ? documents.data : []) {
+    if (!doc.transactionId) continue
+    const list = documentsByTransaction.get(doc.transactionId) ?? []
+    list.push(doc)
+    documentsByTransaction.set(doc.transactionId, list)
+  }
   return {
     status: 'ready',
     data: {
       transactions: transactions.data,
       accounts: accounts.data,
       categories: categories.data,
+      documentsByTransaction,
     },
   }
 }

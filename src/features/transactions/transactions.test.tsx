@@ -53,6 +53,7 @@ describe('movimentações', () => {
       'Contas e carteiras',
       'Cartões',
       'Planejamento',
+      'Documentos',
       'Relatórios',
       'Configurações',
     ])

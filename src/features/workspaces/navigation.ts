@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   ChartColumn,
   CreditCard,
+  FileText,
   LayoutDashboard,
   Landmark,
   Settings,
@@ -35,6 +36,7 @@ export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
     // Só no Pessoal por ora (CLAUDE.md §4); o banco já aceita cartão no MEI.
     { label: 'Cartões', path: 'cartoes', icon: CreditCard },
     { label: 'Planejamento', path: 'planejamento', icon: Target },
+    { label: 'Documentos', path: 'documentos', icon: FileText },
     { label: 'Relatórios', path: 'relatorios', icon: ChartColumn },
     { label: 'Configurações', path: 'configuracoes', icon: Settings },
   ],

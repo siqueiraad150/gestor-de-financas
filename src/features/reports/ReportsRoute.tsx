@@ -12,6 +12,8 @@ import { todayInTimeZone, yearMonthOf } from '@/lib/finance/dates'
 import { useCurrentWorkspace } from '@/features/workspaces/currentWorkspace'
 import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 import { YearChart } from '@/features/reports/components/YearChart'
+import { ExportMenu } from '@/features/exports/ExportMenu'
+import { reportCsv } from '@/features/exports/reportCsv'
 import { useYearReport } from '@/features/reports/useYearReport'
 import type { CategoryTotal, YearReport } from '@/features/reports/yearReport'
 
@@ -51,6 +53,23 @@ export function ReportsRoute() {
         eyebrow={`Ambiente ${workspaceKindInfo[workspace.kind].label}`}
         title="Relatórios"
         description="O que entrou e o que saiu em cada mês do ano, pela data do pagamento. Pendentes, cancelados e transferências entre contas não entram."
+        actions={
+          state.status === 'ready' &&
+          state.report.hasData && (
+            <ExportMenu
+              options={[
+                {
+                  label: `Relatório de ${year}`,
+                  build: async () => ({
+                    ok: true,
+                    filename: `relatorio-${year}.csv`,
+                    content: reportCsv(state.report),
+                  }),
+                },
+              ]}
+            />
+          )
+        }
       />
 
       <nav aria-label="Ano" className="mt-6 flex flex-wrap items-center gap-2">

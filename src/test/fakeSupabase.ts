@@ -8,6 +8,7 @@ import { addMonths, addDays, todayInTimeZone, toIsoDate } from '@/lib/finance/da
 import { GENERATION_WINDOW_DAYS, recurrenceDates } from '@/features/recurrences/schedule'
 import { invoiceForPayment, invoiceForPurchase } from '@/features/cards/invoice'
 import type { Workspace, WorkspaceKind } from '@/features/workspaces/types'
+import type { DocumentRow } from '@/features/documents/types'
 
 /**
  * Supabase falso para testes de interface. Estado controlável por teste; nenhuma chamada de rede.
@@ -41,6 +42,10 @@ export const fakeState = {
   budgets: [] as BudgetRow[],
   goals: [] as GoalRow[],
   contributions: [] as ContributionRow[],
+  documents: [] as DocumentRow[],
+  /** Bucket privado "documents": caminho → tipo e tamanho. */
+  storage: {} as Record<string, { contentType: string; size: number }>,
+  storageUploadError: false,
 }
 
 const listeners = new Set<AuthListener>()
@@ -386,7 +391,7 @@ function hasActiveNameConflict(workspaceId: string, name: string, exceptId?: str
  */
 function query(table: string) {
   const filters: Array<(row: Row) => boolean> = []
-  let operation: 'select' | 'insert' | 'update' = 'select'
+  let operation: 'select' | 'insert' | 'update' | 'delete' = 'select'
   let payload: Row = {}
   let orderBy: string | null = null
 
@@ -564,6 +569,42 @@ function query(table: string) {
       return { data: rows.map((r) => ({ ...r })), error: null }
     }
 
+    if (table === 'documents') {
+      const matching = () =>
+        fakeState.documents.filter((r) => filters.every((f) => f(r as unknown as Row)))
+      if (operation === 'select') return { data: matching().map((r) => ({ ...r })), error: null }
+      if (operation === 'insert') {
+        const input = payload as Partial<DocumentRow> & { storage_path: string }
+        // Como o gatilho do banco: o arquivo precisa existir e estar na pasta do ambiente.
+        const object = fakeState.storage[input.storage_path]
+        if (!object || !input.storage_path.startsWith(`${input.workspace_id}/`)) {
+          return { data: null, error: { code: '22023', message: 'Arquivo não encontrado.' } }
+        }
+        fakeState.documents.push({
+          id: input.id ?? `doc-${fakeState.documents.length + 1}`,
+          workspace_id: input.workspace_id!,
+          name: input.name!.trim(),
+          kind: input.kind ?? 'other',
+          document_on: input.document_on!,
+          transaction_id: input.transaction_id ?? null,
+          storage_path: input.storage_path,
+          mime_type: object.contentType,
+          size_bytes: object.size,
+          created_by: 'user-1',
+          created_at: `2026-12-25T12:00:${String(fakeState.documents.length).padStart(2, '0')}Z`,
+          updated_at: '2026-12-25T12:00:00Z',
+        })
+        return { data: null, error: null }
+      }
+      const targets = matching()
+      if (operation === 'delete') {
+        fakeState.documents = fakeState.documents.filter((d) => !targets.includes(d))
+      } else {
+        for (const t of targets) Object.assign(t, payload)
+      }
+      return { data: targets.map((t) => ({ id: t.id })), error: null }
+    }
+
     if (table === 'goals') {
       if (operation === 'select') {
         const rows = (fakeState.goals as unknown as Row[]).filter((r) => filters.every((f) => f(r)))
@@ -611,6 +652,10 @@ function query(table: string) {
       filters.push((row) => String(row[column]) <= value)
       return builder
     },
+    in: (column: string, values: readonly unknown[]) => {
+      filters.push((row) => values.includes(row[column]))
+      return builder
+    },
     limit: () => builder,
     order: (column: string) => {
       orderBy = column
@@ -624,6 +669,10 @@ function query(table: string) {
     update: (changes: Row) => {
       operation = 'update'
       payload = changes
+      return builder
+    },
+    delete: () => {
+      operation = 'delete'
       return builder
     },
     then: <T>(resolve: (value: Result) => T, reject?: (reason: unknown) => T) =>
@@ -671,6 +720,29 @@ export const fakeSupabase = {
     }),
   },
   from: vi.fn((table: string) => query(table)),
+  storage: {
+    from: vi.fn(() => ({
+      upload: vi.fn(async (path: string, file: File, opts: { contentType: string }) => {
+        if (fakeState.storageUploadError || path in fakeState.storage) {
+          return { data: null, error: { message: 'falha', statusCode: '400' } }
+        }
+        fakeState.storage[path] = { contentType: opts.contentType, size: file.size }
+        return { data: { path }, error: null }
+      }),
+      remove: vi.fn(async (paths: string[]) => {
+        for (const path of paths) delete fakeState.storage[path]
+        return { data: paths.map((name) => ({ name })), error: null }
+      }),
+      createSignedUrl: vi.fn(
+        async (path: string, expiresIn: number, opts?: { download?: string }) => ({
+          data: {
+            signedUrl: `https://storage.test/${path}?expires=${expiresIn}${opts?.download ? `&download=${encodeURIComponent(opts.download)}` : ''}`,
+          },
+          error: null,
+        }),
+      ),
+    })),
+  },
   rpc: vi.fn(async (fn: string, rawArgs: Record<string, unknown>) => {
     if (fn === 'generate_recurring_transactions') {
       const { p_workspace_id } = rawArgs as { p_workspace_id: string }
@@ -869,6 +941,9 @@ export function resetFakeSupabase() {
   fakeState.budgets = []
   fakeState.goals = []
   fakeState.contributions = []
+  fakeState.documents = []
+  fakeState.storage = {}
+  fakeState.storageUploadError = false
   planningSeq = 0
   recurrenceSeq = 0
   accountSeq = 0
