@@ -47,7 +47,13 @@ describe('movimentações', () => {
     const labels = within(modules)
       .getAllByRole('link')
       .map((l) => l.textContent)
-    expect(labels).toEqual(['Visão geral', 'Movimentações', 'Contas e carteiras', 'Configurações'])
+    expect(labels).toEqual([
+      'Visão geral',
+      'Movimentações',
+      'Contas e carteiras',
+      'Relatórios',
+      'Configurações',
+    ])
   })
 
   it('sem contas, explica que é preciso cadastrar uma conta antes', async () => {

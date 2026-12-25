@@ -448,6 +448,21 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Relatórios (Fase 2, etapa 2.6)
+
+Rota `/app/:workspaceId/relatorios` (`?ano=2025` para outros anos), em `src/features/reports`:
+
+- **Totais do ano**: recebido, pago e resultado.
+- **Gráfico** recebido × pago por mês:
+  - SVG próprio, sem biblioteca nova;
+  - um eixo único em R$; dica por mês ao tocar, passar o mouse ou focar com Tab;
+  - nome acessível por mês e legenda;
+  - cores `--chart-income`/`--chart-expense` validadas para daltonismo com o validador da skill de dataviz (ΔE protan 8,8).
+- **Tabela mês a mês** (é também a versão em texto do gráfico): recebido, pago, resultado e acumulado; meses futuros aparecem como "ainda não chegou".
+- **Por categoria**: receitas e despesas do ano, com percentual e quantidade de lançamentos.
+- **Regra**: regime de caixa, pela data do pagamento. Pendentes, canceladas e transferências não entram.
+- **Banco**: a soma é feita na função `report_paid_totals` (migration `20261225120000`, `security invoker`, respeita RLS e é testada em `005_reports.sql`). Assim o relatório não depende do limite de 1.000 linhas da API.
+
 ### Configurações → Categorias e busca (Fase 2, etapa 2.5)
 
 Rota `/app/:workspaceId/configuracoes`, em `src/features/categories` e `src/features/settings`:

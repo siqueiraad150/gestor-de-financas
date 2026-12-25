@@ -110,6 +110,8 @@
   --color-pending-strong: var(--pending-strong);
   --color-transfer: var(--transfer);
   --color-transfer-soft: var(--transfer-soft);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
 
   /* Identidade do ambiente atual (definida por [data-workspace] no layout) */
   --color-workspace: var(--workspace);
@@ -171,6 +173,10 @@
   --expense: var(--color-red-700);
   --expense-soft: var(--color-red-50);
   --expense-strong: var(--color-red-500);
+  /* Séries de gráfico receita × despesa: par validado para daltonismo (dataviz validate_palette,
+     fundo branco: ΔE protan 8,8, contraste ≥ 3:1). Sempre com legenda, rótulo ou tabela junto. */
+  --chart-income: #0b7d60;
+  --chart-expense: #ef7a6d;
   --pending: var(--color-amber-700);
   --pending-soft: var(--color-amber-50);
   --pending-strong: var(--color-amber-500);

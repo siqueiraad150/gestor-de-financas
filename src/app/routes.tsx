@@ -7,6 +7,7 @@ import { SignInRoute } from '@/features/auth/routes/SignInRoute'
 import { SignUpRoute } from '@/features/auth/routes/SignUpRoute'
 import { AccountsRoute } from '@/features/accounts/routes/AccountsRoute'
 import { TransactionsRoute } from '@/features/transactions/routes/TransactionsRoute'
+import { ReportsRoute } from '@/features/reports/ReportsRoute'
 import { SettingsRoute } from '@/features/settings/SettingsRoute'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
 import { OnboardingRoute } from '@/features/workspaces/routes/OnboardingRoute'
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <DashboardRoute /> },
                   { path: 'movimentacoes', element: <TransactionsRoute /> },
                   { path: 'contas', element: <AccountsRoute /> },
+                  { path: 'relatorios', element: <ReportsRoute /> },
                   { path: 'configuracoes', element: <SettingsRoute /> },
                 ],
               },

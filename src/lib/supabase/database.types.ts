@@ -393,6 +393,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      report_paid_totals: {
+        Args: { p_from: string; p_to: string; p_workspace_id: string }
+        Returns: {
+          category_id: string
+          month: string
+          total_cents: number
+          transaction_count: number
+          type: Database["public"]["Enums"]["transaction_type"]
+        }[]
+      }
     }
     Enums: {
       account_kind: "checking" | "savings" | "cash" | "digital_wallet" | "other"

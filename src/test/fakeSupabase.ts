@@ -28,6 +28,7 @@ export const fakeState = {
   transactions: [] as TransactionRow[],
   transactionsLoadError: false,
   transactionWriteError: null as { code: string; message?: string } | null,
+  reportLoadError: false,
 }
 
 const listeners = new Set<AuthListener>()
@@ -368,7 +369,41 @@ export const fakeSupabase = {
     }),
   },
   from: vi.fn((table: string) => query(table)),
-  rpc: vi.fn(async (_fn: string, args: { p_kind: WorkspaceKind; p_name: string }) => {
+  rpc: vi.fn(async (fn: string, rawArgs: Record<string, unknown>) => {
+    if (fn === 'report_paid_totals') {
+      // Mesma regra da função do banco: pagos, sem transferências, mês do pagamento.
+      if (fakeState.reportLoadError) return { data: null, error: { message: 'falha' } }
+      const { p_workspace_id, p_from, p_to } = rawArgs as Record<string, string>
+      const groups = new Map<
+        string,
+        {
+          month: string
+          type: string
+          category_id: string | null
+          total_cents: number
+          transaction_count: number
+        }
+      >()
+      for (const t of fakeState.transactions) {
+        if (t.workspace_id !== p_workspace_id || t.status !== 'paid' || t.type === 'transfer')
+          continue
+        if (!t.paid_on || t.paid_on < p_from || t.paid_on > p_to) continue
+        const month = `${t.paid_on.slice(0, 7)}-01`
+        const key = `${month}|${t.type}|${t.category_id}`
+        const g = groups.get(key) ?? {
+          month,
+          type: t.type,
+          category_id: t.category_id,
+          total_cents: 0,
+          transaction_count: 0,
+        }
+        g.total_cents += t.amount_cents
+        g.transaction_count += 1
+        groups.set(key, g)
+      }
+      return { data: [...groups.values()], error: null }
+    }
+    const args = rawArgs as { p_kind: WorkspaceKind; p_name: string }
     if (fakeState.workspaces.some((w) => w.kind === args.p_kind)) {
       return { data: null, error: { code: '23505' } }
     }
@@ -395,6 +430,7 @@ export function resetFakeSupabase() {
   fakeState.transactions = []
   fakeState.transactionsLoadError = false
   fakeState.transactionWriteError = null
+  fakeState.reportLoadError = false
   accountSeq = 0
   categorySeq = 0
   transactionSeq = 0
