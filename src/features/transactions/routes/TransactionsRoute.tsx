@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Search,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -41,6 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { negateCents, type Cents } from '@/lib/finance/money'
 import {
@@ -63,6 +65,7 @@ import { TransactionFormDialog } from '@/features/transactions/components/Transa
 import {
   displayStatus,
   groupByDay,
+  matchesSearch,
   signedAmountFor,
   summarizeMonth,
   type DisplayStatus,
@@ -227,6 +230,7 @@ function TransactionsContent({
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [accountFilter, setAccountFilter] = useState<string>(ALL)
+  const [search, setSearch] = useState('')
   const [canceling, setCanceling] = useState<Transaction | null>(null)
 
   const accountsById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts])
@@ -246,10 +250,17 @@ function TransactionsContent({
   const visible = byAccount.filter(
     (t) =>
       (typeFilter === 'all' || t.type === typeFilter) &&
-      (statusFilter === 'all' || t.status === statusFilter),
+      (statusFilter === 'all' || t.status === statusFilter) &&
+      matchesSearch(t, search, {
+        category: t.categoryId ? categoriesById.get(t.categoryId)?.name : undefined,
+        accounts: [t.accountId, t.destinationAccountId]
+          .map((id) => (id ? accountsById.get(id)?.name : undefined))
+          .filter((name): name is string => !!name),
+      }),
   )
   const groups = groupByDay(visible)
-  const filtered = typeFilter !== 'all' || statusFilter !== 'all' || accountFilter !== ALL
+  const filtered =
+    typeFilter !== 'all' || statusFilter !== 'all' || accountFilter !== ALL || search.trim() !== ''
 
   async function markPaid(t: Transaction) {
     const result = await markTransactionPaid(t.id, today)
@@ -270,6 +281,20 @@ function TransactionsContent({
         aria-label="Filtros"
         className="flex flex-wrap items-center gap-x-3 gap-y-2"
       >
+        <div className="relative w-full sm:w-56">
+          <Search
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            aria-label="Buscar neste mês"
+            placeholder="Buscar neste mês"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-8 pl-8"
+          />
+        </div>
         <SegmentedControl<TypeFilter>
           label="Filtrar por tipo"
           size="sm"
@@ -316,6 +341,7 @@ function TransactionsContent({
               setTypeFilter('all')
               setStatusFilter('all')
               setAccountFilter(ALL)
+              setSearch('')
             }}
           >
             Limpar filtros

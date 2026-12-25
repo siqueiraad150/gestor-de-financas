@@ -107,3 +107,29 @@ export const transactionTypeLabels: Record<TransactionType, string> = {
   expense: 'Despesa',
   transfer: 'Transferência',
 }
+
+/** Texto comparável: minúsculas e sem acentos ("Água" ≈ "agua"). */
+export function normalizeSearch(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .trim()
+}
+
+/**
+ * Busca por texto: todas as palavras precisam aparecer na descrição, nas observações,
+ * na categoria ou nas contas da movimentação (ordem e acentos não importam).
+ */
+export function matchesSearch(
+  t: Transaction,
+  query: string,
+  names: { category?: string; accounts: string[] },
+): boolean {
+  const words = normalizeSearch(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const haystack = normalizeSearch(
+    [t.description, t.notes ?? '', names.category ?? '', ...names.accounts].join(' '),
+  )
+  return words.every((w) => haystack.includes(w))
+}

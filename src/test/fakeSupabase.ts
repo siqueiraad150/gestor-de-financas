@@ -218,6 +218,35 @@ function query(table: string) {
     }
 
     if (table === 'categories') {
+      const conflict = (row: CategoryRow) =>
+        row.archived_at === null &&
+        fakeState.categories.some(
+          (c) =>
+            c.id !== row.id &&
+            c.workspace_id === row.workspace_id &&
+            c.kind === row.kind &&
+            c.archived_at === null &&
+            c.name.toLowerCase() === row.name.toLowerCase(),
+        )
+      if (operation === 'insert') {
+        const row = makeCategory(payload as Partial<CategoryRow>)
+        if (conflict(row)) return { data: null, error: { code: '23505' } }
+        fakeState.categories.push(row)
+        return { data: null, error: null }
+      }
+      if (operation === 'update') {
+        if (fakeState.updateMatchesNothing) return { data: [], error: null }
+        const targets = fakeState.categories.filter((r) =>
+          filters.every((f) => f(r as unknown as Row)),
+        )
+        for (const target of targets) {
+          if (conflict({ ...target, ...(payload as Partial<CategoryRow>) })) {
+            return { data: null, error: { code: '23505' } }
+          }
+          Object.assign(target, payload)
+        }
+        return { data: targets.map((t) => ({ id: t.id })), error: null }
+      }
       const rows = (fakeState.categories as unknown as Row[]).filter((r) =>
         filters.every((f) => f(r)),
       )

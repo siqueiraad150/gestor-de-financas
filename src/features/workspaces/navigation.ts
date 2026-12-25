@@ -1,4 +1,4 @@
-import { ArrowLeftRight, LayoutDashboard, Landmark, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, Landmark, Settings, type LucideIcon } from 'lucide-react'
 import type { WorkspaceKind } from '@/features/workspaces/types'
 
 export interface ModuleNavItem {
@@ -23,10 +23,12 @@ export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
     { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
     { label: moduleLabels.personal.accounts, path: 'contas', icon: Landmark },
+    { label: 'Configurações', path: 'configuracoes', icon: Settings },
   ],
   mei: [
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
     { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
     { label: moduleLabels.mei.accounts, path: 'contas', icon: Landmark },
+    { label: 'Configurações', path: 'configuracoes', icon: Settings },
   ],
 }

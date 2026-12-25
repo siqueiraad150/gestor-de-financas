@@ -47,7 +47,7 @@ describe('movimentações', () => {
     const labels = within(modules)
       .getAllByRole('link')
       .map((l) => l.textContent)
-    expect(labels).toEqual(['Visão geral', 'Movimentações', 'Contas e carteiras'])
+    expect(labels).toEqual(['Visão geral', 'Movimentações', 'Contas e carteiras', 'Configurações'])
   })
 
   it('sem contas, explica que é preciso cadastrar uma conta antes', async () => {
@@ -341,6 +341,49 @@ describe('movimentações', () => {
     await user.click(screen.getByRole('button', { name: 'Voltar para o mês atual' }))
     expect(await screen.findByRole('heading', { name: 'dezembro de 2026' })).toBeInTheDocument()
     expect(router.state.location.search).toBe('')
+  })
+
+  it('busca no mês por descrição, categoria ou conta, sem acentos', async () => {
+    seed()
+    fakeState.transactions = [
+      makeTransaction({
+        description: 'Conta de água',
+        category_id: 'cat-moradia',
+        paid_on: '2026-12-05',
+      }),
+      makeTransaction({ description: 'Feira', category_id: 'cat-mercado', paid_on: '2026-12-06' }),
+      makeTransaction({
+        type: 'transfer',
+        description: 'Reserva',
+        destination_account_id: 'acc-2',
+        paid_on: '2026-12-07',
+      }),
+    ]
+    const user = userEvent.setup()
+    renderApp(URL)
+    await screen.findByRole('listitem', { name: 'Feira' })
+
+    const search = screen.getByRole('searchbox', { name: 'Buscar neste mês' })
+    await user.type(search, 'AGUA')
+    expect(screen.getByRole('listitem', { name: 'Conta de água' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Feira' })).not.toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'mercado')
+    expect(screen.getByRole('listitem', { name: 'Feira' })).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'carteira')
+    expect(screen.getByRole('listitem', { name: 'Reserva' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Feira' })).not.toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'xyz')
+    expect(screen.getByText(/Nenhuma movimentação com esses filtros/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(search).toHaveValue('')
+    for (const name of ['Conta de água', 'Feira', 'Reserva'])
+      expect(screen.getByRole('listitem', { name })).toBeInTheDocument()
   })
 
   it('erro ao carregar oferece tentar novamente', async () => {

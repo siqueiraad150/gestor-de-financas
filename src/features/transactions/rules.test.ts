@@ -4,6 +4,7 @@ import { toIsoDate } from '@/lib/finance/dates'
 import {
   displayStatus,
   groupByDay,
+  matchesSearch,
   referenceDate,
   signedAmountFor,
   summarizeMonth,
@@ -178,5 +179,40 @@ describe('groupByDay', () => {
       ['2026-12-20', 1],
       ['2026-12-02', 2],
     ])
+  })
+})
+
+describe('matchesSearch', () => {
+  const base = {
+    id: 's1',
+    workspaceId: 'ws',
+    type: 'expense' as const,
+    status: 'paid' as const,
+    description: 'Conta de Água',
+    amount: toCents(9000),
+    accountId: 'a',
+    destinationAccountId: null,
+    categoryId: 'c',
+    occurredOn: toIsoDate('2026-12-10'),
+    dueOn: null,
+    paidOn: toIsoDate('2026-12-10'),
+    referenceOn: toIsoDate('2026-12-10'),
+    notes: 'referente a novembro',
+    createdAt: '2026-12-10T00:00:00Z',
+  }
+  const names = { category: 'Contas e serviços', accounts: ['Nubank'] }
+
+  it('ignora acentos, maiúsculas e ordem das palavras', () => {
+    expect(matchesSearch(base, 'agua', names)).toBe(true)
+    expect(matchesSearch(base, 'ÁGUA conta', names)).toBe(true)
+  })
+  it('procura também em observações, categoria e conta', () => {
+    expect(matchesSearch(base, 'novembro', names)).toBe(true)
+    expect(matchesSearch(base, 'servicos', names)).toBe(true)
+    expect(matchesSearch(base, 'nubank agua', names)).toBe(true)
+  })
+  it('todas as palavras precisam aparecer; busca vazia aceita tudo', () => {
+    expect(matchesSearch(base, 'agua luz', names)).toBe(false)
+    expect(matchesSearch(base, '   ', names)).toBe(true)
   })
 })

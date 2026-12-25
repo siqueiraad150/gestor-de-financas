@@ -448,6 +448,28 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Configurações → Categorias e busca (Fase 2, etapa 2.5)
+
+Rota `/app/:workspaceId/configuracoes`, em `src/features/categories` e `src/features/settings`:
+
+- **Lista**: receitas e despesas lado a lado, em ordem alfabética, com criação rápida em cada coluna.
+- **Renomear**: o novo nome aparece também nos lançamentos antigos, pois a categoria é a mesma.
+- **Arquivar** (com confirmação):
+  - a categoria some das opções de novos lançamentos;
+  - os lançamentos que já a usam continuam com ela;
+  - nada é excluído.
+- **Reativar**: bloqueado se já existe uma categoria ativa com o mesmo nome.
+- **Validação** (`validation.ts`):
+  - nome de 1 a 60 caracteres;
+  - nome único entre as ativas do mesmo tipo, sem diferenciar maiúsculas;
+  - a mesma regra é garantida pelo banco (índice único).
+- **Limitação**: alterações de categoria ainda não entram no `audit_log`, que registra só movimentações e contas.
+
+Busca em Movimentações (`rules.ts → matchesSearch`):
+- campo "Buscar neste mês";
+- procura na descrição, nas observações, na categoria e nas contas;
+- ignora acentos e maiúsculas, e todas as palavras precisam aparecer.
+
 ### Visão geral (Fase 2, etapa 2.4)
 
 Rota `/app/:workspaceId`, em `src/features/dashboard`:
