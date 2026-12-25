@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { fakeSupabase, resetFakeSupabase } from '@/test/fakeSupabase'
+import { resetRecurrenceSync } from '@/features/recurrences/sync'
 
 // Nenhum teste de interface acessa o Supabase real.
 vi.mock('@/lib/supabase/client', () => ({
@@ -12,6 +13,7 @@ vi.mock('@/lib/supabase/client', () => ({
 afterEach(() => {
   cleanup()
   resetFakeSupabase()
+  resetRecurrenceSync()
   localStorage.clear()
 })
 

@@ -32,6 +32,8 @@ export interface Transaction {
   /** Mês em que aparece (calculado pelo banco; ver referenceDate). */
   referenceOn: IsoDate
   notes: string | null
+  /** Recorrência que gerou esta ocorrência (null = lançamento avulso). */
+  recurrenceId: string | null
   createdAt: string
 }
 

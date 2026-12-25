@@ -1,4 +1,10 @@
-import { MAX_AMOUNT_CENTS, parseBRL, parseBRLErrorMessages, ZERO_CENTS } from '@/lib/finance/money'
+import {
+  MAX_AMOUNT_CENTS,
+  parseBRL,
+  parseBRLErrorMessages,
+  ZERO_CENTS,
+  type Cents,
+} from '@/lib/finance/money'
 import { isIsoDate, type IsoDate } from '@/lib/finance/dates'
 import type { TransactionInput, TransactionType } from '@/features/transactions/types'
 
@@ -29,9 +35,30 @@ export type TransactionFormResult =
 
 const validDate = (value: string): value is IsoDate => isIsoDate(value)
 
-/** Validação no cliente (UX). O banco valida de novo todas as regras (ver migration finance_core). */
-export function validateTransactionForm(values: TransactionFormValues): TransactionFormResult {
-  const errors: TransactionFormErrors = {}
+/** Campos comuns a movimentações e recorrências: descrição, valor, contas e categoria. */
+export interface EntryBasicsValues {
+  type: TransactionType
+  description: string
+  amount: string
+  accountId: string
+  destinationAccountId: string
+  categoryId: string
+}
+
+export interface EntryBasics {
+  description: string
+  amount: Cents
+  accountId: string
+  destinationAccountId: string | null
+  categoryId: string | null
+}
+
+/** Mesmas regras de forma do banco (transfer_shape): transferência tem destino e não tem categoria. */
+export function validateEntryBasics(values: EntryBasicsValues): {
+  errors: Partial<Record<keyof EntryBasicsValues, string>>
+  data: EntryBasics
+} {
+  const errors: Partial<Record<keyof EntryBasicsValues, string>> = {}
   const isTransfer = values.type === 'transfer'
 
   const description = values.description.trim()
@@ -59,6 +86,23 @@ export function validateTransactionForm(values: TransactionFormValues): Transact
     errors.categoryId = 'Escolha uma categoria.'
   }
 
+  return {
+    errors,
+    data: {
+      description,
+      amount,
+      accountId: values.accountId,
+      destinationAccountId: isTransfer ? values.destinationAccountId : null,
+      categoryId: isTransfer ? null : values.categoryId,
+    },
+  }
+}
+
+/** Validação no cliente (UX). O banco valida de novo todas as regras (ver migration finance_core). */
+export function validateTransactionForm(values: TransactionFormValues): TransactionFormResult {
+  const basics = validateEntryBasics(values)
+  const errors: TransactionFormErrors = { ...basics.errors }
+
   if (!validDate(values.occurredOn)) errors.occurredOn = 'Informe uma data válida.'
   if (values.settled) {
     if (!validDate(values.paidOn)) {
@@ -81,11 +125,7 @@ export function validateTransactionForm(values: TransactionFormValues): Transact
     data: {
       type: values.type,
       status: values.settled ? 'paid' : 'pending',
-      description,
-      amount,
-      accountId: values.accountId,
-      destinationAccountId: isTransfer ? values.destinationAccountId : null,
-      categoryId: isTransfer ? null : values.categoryId,
+      ...basics.data,
       occurredOn: values.occurredOn as IsoDate,
       paidOn: values.settled ? (values.paidOn as IsoDate) : null,
       dueOn: values.dueOn !== '' ? (values.dueOn as IsoDate) : null,

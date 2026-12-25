@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Repeat } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { SegmentedControl } from '@/components/shared/SegmentedControl'
@@ -14,25 +15,25 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { formatCentsForInput } from '@/lib/finance/money'
-import type { IsoDate } from '@/lib/finance/dates'
+import { formatDateBR, isIsoDate, type IsoDate } from '@/lib/finance/dates'
 import { FormAlert } from '@/features/auth/components/FormAlert'
 import type { Account } from '@/features/accounts/types'
 import { createTransaction, updateTransaction } from '@/features/transactions/api'
 import { TRANSACTION_TYPES, transactionTypeInfo } from '@/features/transactions/typeInfo'
+import { EntryBasicsFields } from '@/features/transactions/components/EntryBasicsFields'
+import { createRecurrence } from '@/features/recurrences/api'
+import {
+  describeRule,
+  GENERATION_WINDOW_DAYS,
+  monthlyRuleFrom,
+} from '@/features/recurrences/schedule'
+import { regenerateRecurrences } from '@/features/recurrences/sync'
 import type { Category, Transaction, TransactionType } from '@/features/transactions/types'
 import {
-  DESCRIPTION_MAX,
   NOTES_MAX,
   validateTransactionForm,
   type TransactionFormErrors,
@@ -114,9 +115,12 @@ function TransactionForm({
   const [errors, setErrors] = useState<TransactionFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [repeat, setRepeat] = useState(false)
 
   const info = transactionTypeInfo[values.type]
-  const isTransfer = values.type === 'transfer'
+  // Dia da repetição: o vencimento (se pendente com vencimento) ou a data do lançamento.
+  const anchor = !values.settled && isIsoDate(values.dueOn) ? values.dueOn : values.occurredOn
+  const repeatPlan = isIsoDate(anchor) ? monthlyRuleFrom(anchor) : null
 
   // Opções: só ativas, exceto a que já está no lançamento em edição (o banco aceita manter).
   const accountOptions = accounts.filter(
@@ -167,6 +171,32 @@ function TransactionForm({
       setSubmitting(false)
       return
     }
+    if (!transaction && repeat && repeatPlan) {
+      const recurrence = await createRecurrence(workspaceId, {
+        type: validation.data.type,
+        description: validation.data.description,
+        amount: validation.data.amount,
+        accountId: validation.data.accountId,
+        destinationAccountId: validation.data.destinationAccountId,
+        categoryId: validation.data.categoryId,
+        ...repeatPlan.rule,
+        startOn: repeatPlan.startOn,
+        endOn: null,
+        notes: validation.data.notes,
+      })
+      if (!recurrence.ok) {
+        // O lançamento já foi salvo: avisa sem perder o que deu certo.
+        toast.error(
+          `${info.label} registrada, mas a repetição não foi criada: ${recurrence.message}`,
+        )
+      } else {
+        await regenerateRecurrences(workspaceId)
+      }
+      await onSaved()
+      if (recurrence.ok) toast.success(`${info.label} registrada e repetição criada`)
+      onDone()
+      return
+    }
     await onSaved()
     toast.success(isEdit ? 'Movimentação atualizada' : `${info.label} registrada`)
     onDone()
@@ -207,134 +237,14 @@ function TransactionForm({
       <FieldGroup>
         <FormAlert message={formError} />
 
-        <Field data-invalid={!!errors.amount}>
-          <FieldLabel htmlFor="tx-amount">Valor</FieldLabel>
-          <div className="relative">
-            <span
-              aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center"
-            >
-              R$
-            </span>
-            <Input
-              id="tx-amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0,00"
-              className="numeric h-11 pl-10 text-lg font-semibold"
-              value={values.amount}
-              onChange={(e) => update('amount', e.target.value)}
-              aria-invalid={!!errors.amount}
-              aria-describedby={describedBy('amount')}
-            />
-          </div>
-          {fieldError('amount')}
-        </Field>
-
-        <Field data-invalid={!!errors.description}>
-          <FieldLabel htmlFor="tx-description">Descrição</FieldLabel>
-          <Input
-            id="tx-description"
-            autoComplete="off"
-            maxLength={DESCRIPTION_MAX}
-            placeholder={
-              isTransfer
-                ? 'Ex.: Reserva de emergência'
-                : values.type === 'income'
-                  ? 'Ex.: Salário'
-                  : 'Ex.: Mercado'
-            }
-            value={values.description}
-            onChange={(e) => update('description', e.target.value)}
-            aria-invalid={!!errors.description}
-            aria-describedby={describedBy('description')}
-          />
-          {fieldError('description')}
-        </Field>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field data-invalid={!!errors.accountId}>
-            <FieldLabel htmlFor="tx-account">
-              {isTransfer ? 'Sai de' : values.type === 'income' ? 'Entra em' : 'Sai de'}
-            </FieldLabel>
-            <Select
-              value={values.accountId || undefined}
-              onValueChange={(v) => update('accountId', v)}
-            >
-              <SelectTrigger
-                id="tx-account"
-                className="w-full"
-                aria-invalid={!!errors.accountId}
-                aria-describedby={describedBy('accountId')}
-              >
-                <SelectValue placeholder="Escolha a conta" />
-              </SelectTrigger>
-              <SelectContent>
-                {accountOptions.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                    {a.archivedAt && ' (arquivada)'}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldError('accountId')}
-          </Field>
-
-          {isTransfer ? (
-            <Field data-invalid={!!errors.destinationAccountId}>
-              <FieldLabel htmlFor="tx-destination">Entra em</FieldLabel>
-              <Select
-                value={values.destinationAccountId || undefined}
-                onValueChange={(v) => update('destinationAccountId', v)}
-              >
-                <SelectTrigger
-                  id="tx-destination"
-                  className="w-full"
-                  aria-invalid={!!errors.destinationAccountId}
-                  aria-describedby={describedBy('destinationAccountId')}
-                >
-                  <SelectValue placeholder="Escolha a conta" />
-                </SelectTrigger>
-                <SelectContent>
-                  {accountOptions.map((a) => (
-                    <SelectItem key={a.id} value={a.id} disabled={a.id === values.accountId}>
-                      {a.name}
-                      {a.archivedAt && ' (arquivada)'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {fieldError('destinationAccountId')}
-            </Field>
-          ) : (
-            <Field data-invalid={!!errors.categoryId}>
-              <FieldLabel htmlFor="tx-category">Categoria</FieldLabel>
-              <Select
-                value={values.categoryId || undefined}
-                onValueChange={(v) => update('categoryId', v)}
-              >
-                <SelectTrigger
-                  id="tx-category"
-                  className="w-full"
-                  aria-invalid={!!errors.categoryId}
-                  aria-describedby={describedBy('categoryId')}
-                >
-                  <SelectValue placeholder="Escolha a categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categoryOptions.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                      {c.archived && ' (arquivada)'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {fieldError('categoryId')}
-            </Field>
-          )}
-        </div>
+        <EntryBasicsFields
+          idPrefix="tx"
+          values={values}
+          errors={errors}
+          onChange={update}
+          accountOptions={accountOptions}
+          categoryOptions={categoryOptions}
+        />
 
         <Field data-invalid={!!errors.occurredOn}>
           <FieldLabel htmlFor="tx-occurred">Data</FieldLabel>
@@ -410,6 +320,28 @@ function TransactionForm({
             </Field>
           )}
         </div>
+
+        {!isEdit && (
+          <div className="grid gap-1">
+            <div className="flex items-center justify-between gap-4">
+              <label htmlFor="tx-repeat" className="flex items-center gap-2 text-sm font-medium">
+                <Repeat className="text-muted-foreground size-4" aria-hidden="true" />
+                Repetir todo mês
+              </label>
+              <Switch
+                id="tx-repeat"
+                checked={repeat}
+                onCheckedChange={setRepeat}
+                aria-describedby="tx-repeat-hint"
+              />
+            </div>
+            <p id="tx-repeat-hint" className="text-muted-foreground text-xs">
+              {repeat && repeatPlan
+                ? `Cria também uma recorrência: ${describeRule(repeatPlan.rule).toLowerCase()}, a partir de ${formatDateBR(repeatPlan.startOn)}. Os próximos lançamentos aparecem como pendentes, até ${GENERATION_WINDOW_DAYS} dias antes do vencimento.`
+                : 'Para contas fixas, salário e assinaturas. Você ajusta ou encerra em Recorrências.'}
+            </p>
+          </div>
+        )}
 
         <Field data-invalid={!!errors.notes}>
           <FieldLabel htmlFor="tx-notes">Observações (opcional)</FieldLabel>

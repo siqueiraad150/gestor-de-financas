@@ -24,6 +24,7 @@ function tx(overrides: Partial<Transaction>): Transaction {
     paidOn: null,
     referenceOn: toIsoDate('2026-12-01'),
     notes: null,
+    recurrenceId: null,
     createdAt: '2026-12-01T00:00:00Z',
     ...overrides,
   }

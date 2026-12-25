@@ -5,6 +5,7 @@ import type { Account } from '@/features/accounts/types'
 import { dueWindowEnd } from '@/features/dashboard/insights'
 import { listCategories, listPendingDueUntil, listTransactions } from '@/features/transactions/api'
 import type { Category, Transaction } from '@/features/transactions/types'
+import { ensureRecurrencesGenerated } from '@/features/recurrences/sync'
 
 export interface DashboardData {
   accounts: Account[]
@@ -21,6 +22,7 @@ export type DashboardState =
   | { status: 'ready'; data: DashboardData }
 
 async function load(workspaceId: string, today: IsoDate): Promise<DashboardState> {
+  await ensureRecurrencesGenerated(workspaceId)
   const [accounts, categories, month, pending] = await Promise.all([
     listAccounts(workspaceId),
     listCategories(workspaceId),

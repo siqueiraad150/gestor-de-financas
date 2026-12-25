@@ -448,6 +448,31 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Recorrências (Fase 3)
+
+Rota `/app/:workspaceId/movimentacoes/recorrencias` (aba "Recorrências" em Movimentações), em `src/features/recurrences`:
+
+- **Regras** (aprovadas em 2026-12-25):
+  - frequência mensal (dia 1–31) ou anual (dia e mês); dia que não existe no mês vence no último dia (31 → 28/02, ou 29/02 em ano bissexto);
+  - o sistema cria as ocorrências que vencem até **31 dias** à frente, sempre **pendentes**;
+  - a geração roda ao abrir a Visão geral ou Movimentações (uma vez por dia e por ambiente nesta aba), sem servidor agendado;
+  - não duplica: cada ocorrência é única por (recorrência, data), com trava no banco;
+  - não gera datas passadas: criada no dia 25 com vencimento no dia 10, começa no mês seguinte;
+  - editar vale para as próximas; as já criadas não mudam e podem ser editadas uma a uma;
+  - pausar para de gerar; retomar volta a partir de hoje (o que venceu na pausa não é criado);
+  - encerrar para de gerar e não pode ser desfeito; nada é apagado;
+  - ocorrência cancelada não é recriada;
+  - transferências recorrentes são permitidas e continuam fora de receitas e despesas.
+- **Tela**: compromissos fixos por mês (entra, sai e sobra; anuais à parte; transferências fora), lista "Em uso" com o próximo vencimento, ações editar, pausar/retomar e encerrar, e lista "Encerradas".
+- **Formulário de movimentação**: "Repetir todo mês" cria também uma recorrência mensal no mesmo dia (do vencimento, se houver, ou da data), a partir do mês seguinte, sem duplicar o lançamento atual.
+- **Em Movimentações**, a ocorrência gerada mostra o ícone de repetição e "Recorrente".
+- **Banco** (migrations `20261225150000`, `…151000` e `…152000`):
+  - tabela `recurrences` com as mesmas travas de `transactions` (contas e categoria do mesmo ambiente, forma de transferência, categoria do tipo certo, conta/categoria arquivada bloqueada);
+  - `transactions.recurrence_id`/`recurrence_on` gravados só pelo banco (sem grant para o navegador);
+  - `generate_recurring_transactions(ws)` é `security definer` de propósito, para gravar esse vínculo; confere se o usuário é owner/editor do ambiente; o advisor do Supabase avisa sobre ela, como já faz com `create_workspace`;
+  - criação, edição e encerramento entram no `audit_log`;
+  - testes em `006_recurrences.sql` (datas fixas, idempotência, cancelada, conta arquivada, encerrada, acesso de outro usuário).
+
 ### Relatórios (Fase 2, etapa 2.6)
 
 Rota `/app/:workspaceId/relatorios` (`?ano=2025` para outros anos), em `src/features/reports`:

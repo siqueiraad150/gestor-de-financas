@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Repeat,
   Search,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -62,6 +63,7 @@ import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 import type { Account } from '@/features/accounts/types'
 import { cancelTransaction, markTransactionPaid } from '@/features/transactions/api'
 import { TransactionFormDialog } from '@/features/transactions/components/TransactionFormDialog'
+import { MovementsTabs } from '@/features/transactions/components/MovementsTabs'
 import {
   displayStatus,
   groupByDay,
@@ -129,6 +131,8 @@ export function TransactionsRoute() {
           )
         }
       />
+
+      <MovementsTabs workspaceId={workspace.id} />
 
       <MonthNav month={month} current={yearMonthOf(today)} onChange={goToMonth} />
 
@@ -580,6 +584,12 @@ function TransactionRow({
         </p>
         <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
           <span className="sr-only">{info.label}. </span>
+          {t.recurrenceId && (
+            <span className="inline-flex items-center gap-1" title="Criada por uma recorrência">
+              <Repeat className="size-3" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Recorrente</span>
+            </span>
+          )}
           <span className="break-words">{details}</span>
           <StatusLabel status={status} />
           {dateHint && <span>{dateHint}</span>}

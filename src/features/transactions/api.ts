@@ -52,6 +52,7 @@ function toTransaction(row: TransactionRow): Transaction {
     // reference_on é gerada pelo banco e nunca é nula para linhas válidas.
     referenceOn: toIsoDate(row.reference_on ?? row.occurred_on),
     notes: row.notes,
+    recurrenceId: row.recurrence_id,
     createdAt: row.created_at,
   }
 }

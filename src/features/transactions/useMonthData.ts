@@ -4,6 +4,7 @@ import { listAccounts } from '@/features/accounts/api'
 import type { Account } from '@/features/accounts/types'
 import { listCategories, listTransactions } from '@/features/transactions/api'
 import type { Category, Transaction } from '@/features/transactions/types'
+import { ensureRecurrencesGenerated } from '@/features/recurrences/sync'
 
 export interface MonthData {
   transactions: Transaction[]
@@ -17,6 +18,8 @@ export type MonthDataState =
   | { status: 'ready'; data: MonthData }
 
 async function load(workspaceId: string, month: YearMonth): Promise<MonthDataState> {
+  // Primeiro as ocorrências recorrentes do período, para já aparecerem na lista.
+  await ensureRecurrencesGenerated(workspaceId)
   const [transactions, accounts, categories] = await Promise.all([
     listTransactions(workspaceId, monthRange(month)),
     listAccounts(workspaceId),

@@ -2,6 +2,9 @@ import type { Session } from '@supabase/supabase-js'
 import { vi } from 'vitest'
 import type { AccountRow } from '@/features/accounts/types'
 import type { CategoryRow, TransactionRow } from '@/features/transactions/types'
+import type { RecurrenceRow } from '@/features/recurrences/types'
+import { addMonths, addDays, todayInTimeZone, toIsoDate } from '@/lib/finance/dates'
+import { GENERATION_WINDOW_DAYS, recurrenceDates } from '@/features/recurrences/schedule'
 import type { Workspace, WorkspaceKind } from '@/features/workspaces/types'
 
 /**
@@ -29,6 +32,10 @@ export const fakeState = {
   transactionsLoadError: false,
   transactionWriteError: null as { code: string; message?: string } | null,
   reportLoadError: false,
+  recurrences: [] as RecurrenceRow[],
+  recurrenceWriteError: null as { code: string; message?: string } | null,
+  /** Chamadas a generate_recurring_transactions (por ambiente). */
+  generateCalls: 0,
 }
 
 const listeners = new Set<AuthListener>()
@@ -135,10 +142,98 @@ export function makeTransaction(overrides: Partial<TransactionRow> = {}): Transa
     notes: null,
     created_by: 'user-1',
     reference_on: null,
+    recurrence_id: null,
+    recurrence_on: null,
     created_at: `2026-12-24T00:00:${String(transactionSeq).padStart(2, '0')}Z`,
     updated_at: '2026-12-24T00:00:00Z',
     ...overrides,
   })
+}
+
+let recurrenceSeq = 0
+
+const fakeToday = () => todayInTimeZone('America/Sao_Paulo')
+
+export function makeRecurrence(overrides: Partial<RecurrenceRow> = {}): RecurrenceRow {
+  recurrenceSeq += 1
+  const start = overrides.start_on ?? fakeToday()
+  return {
+    id: `rec-${recurrenceSeq}`,
+    workspace_id: 'ws-personal',
+    type: 'expense',
+    description: `Recorrência ${recurrenceSeq}`,
+    amount_cents: 1000,
+    account_id: 'acc-1',
+    destination_account_id: null,
+    category_id: null,
+    frequency: 'monthly',
+    day_of_month: 10,
+    month_of_year: null,
+    start_on: start,
+    end_on: null,
+    notes: null,
+    // Mesma regra do trigger: não gera datas passadas.
+    generate_from: start > fakeToday() ? start : fakeToday(),
+    paused_at: null,
+    ended_at: null,
+    created_by: 'user-1',
+    created_at: `2026-12-24T00:00:${String(recurrenceSeq).padStart(2, '0')}Z`,
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
+  }
+}
+
+/** Mesmo algoritmo de generate_recurring_transactions (o banco é testado no pgTAP). */
+function generateRecurring(workspaceId: string): number {
+  fakeState.generateCalls += 1
+  const until = addDays(fakeToday(), GENERATION_WINDOW_DAYS)
+  let count = 0
+  for (const r of fakeState.recurrences) {
+    if (r.workspace_id !== workspaceId || r.paused_at || r.ended_at) continue
+    const generated = fakeState.transactions
+      .filter((t) => t.recurrence_id === r.id)
+      .map((t) => t.recurrence_on!)
+      .sort()
+    const last = generated.at(-1)
+    let from = toIsoDate(r.generate_from)
+    if (last) {
+      const nextPeriod = toIsoDate(
+        r.frequency === 'monthly'
+          ? `${addMonths(toIsoDate(`${last.slice(0, 7)}-01`), 1)}`
+          : `${Number(last.slice(0, 4)) + 1}-01-01`,
+      )
+      if (nextPeriod > from) from = nextPeriod
+    }
+    const dates = recurrenceDates(
+      { frequency: r.frequency, dayOfMonth: r.day_of_month, monthOfYear: r.month_of_year },
+      from,
+      until,
+      r.end_on ? toIsoDate(r.end_on) : null,
+    )
+    for (const date of dates) {
+      if (generated.includes(date)) continue
+      fakeState.transactions.push(
+        makeTransaction({
+          workspace_id: r.workspace_id,
+          type: r.type,
+          status: 'pending',
+          description: r.description,
+          amount_cents: r.amount_cents,
+          account_id: r.account_id,
+          destination_account_id: r.destination_account_id,
+          category_id: r.category_id,
+          occurred_on: date,
+          due_on: date,
+          paid_on: null,
+          notes: r.notes,
+          recurrence_id: r.id,
+          recurrence_on: date,
+        }),
+      )
+      count += 1
+    }
+  }
+  return count
 }
 
 function balanceRows(): Row[] {
@@ -288,6 +383,44 @@ function query(table: string) {
       return { data: targets.map((t) => ({ id: t.id })), error: null }
     }
 
+    if (table === 'recurrences') {
+      if (operation === 'select') {
+        const rows = (fakeState.recurrences as unknown as Row[]).filter((r) =>
+          filters.every((f) => f(r)),
+        )
+        return { data: rows.map((r) => ({ ...r })), error: null }
+      }
+      if (fakeState.recurrenceWriteError)
+        return { data: null, error: fakeState.recurrenceWriteError }
+      if (operation === 'insert') {
+        fakeState.recurrences.push(makeRecurrence(payload as Partial<RecurrenceRow>))
+        return { data: null, error: null }
+      }
+      if (fakeState.updateMatchesNothing) return { data: [], error: null }
+      const targets = fakeState.recurrences.filter((r) =>
+        filters.every((f) => f(r as unknown as Row)),
+      )
+      for (const target of targets) {
+        if (target.ended_at) {
+          return {
+            data: null,
+            error: { code: '55000', message: 'Recorrência encerrada não pode ser alterada.' },
+          }
+        }
+        const changes = payload as Partial<RecurrenceRow>
+        const resumed = target.paused_at !== null && changes.paused_at === null
+        const rescheduled = ['start_on', 'frequency', 'day_of_month', 'month_of_year'].some(
+          (k) =>
+            k in changes && changes[k as keyof RecurrenceRow] !== target[k as keyof RecurrenceRow],
+        )
+        Object.assign(target, changes)
+        if (resumed || rescheduled) {
+          target.generate_from = target.start_on > fakeToday() ? target.start_on : fakeToday()
+        }
+      }
+      return { data: targets.map((t) => ({ id: t.id })), error: null }
+    }
+
     return { data: null, error: { message: `tabela não simulada: ${table}` } }
   }
 
@@ -370,6 +503,10 @@ export const fakeSupabase = {
   },
   from: vi.fn((table: string) => query(table)),
   rpc: vi.fn(async (fn: string, rawArgs: Record<string, unknown>) => {
+    if (fn === 'generate_recurring_transactions') {
+      const { p_workspace_id } = rawArgs as { p_workspace_id: string }
+      return { data: generateRecurring(p_workspace_id), error: null }
+    }
     if (fn === 'report_paid_totals') {
       // Mesma regra da função do banco: pagos, sem transferências, mês do pagamento.
       if (fakeState.reportLoadError) return { data: null, error: { message: 'falha' } }
@@ -431,6 +568,10 @@ export function resetFakeSupabase() {
   fakeState.transactionsLoadError = false
   fakeState.transactionWriteError = null
   fakeState.reportLoadError = false
+  fakeState.recurrences = []
+  fakeState.recurrenceWriteError = null
+  fakeState.generateCalls = 0
+  recurrenceSeq = 0
   accountSeq = 0
   categorySeq = 0
   transactionSeq = 0

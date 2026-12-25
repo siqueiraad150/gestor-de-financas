@@ -25,7 +25,9 @@ describe('primeiro acesso', () => {
     expect(
       await screen.findByRole('heading', { name: /^Visão geral/, level: 1 }),
     ).toBeInTheDocument()
-    expect(fakeSupabase.rpc).toHaveBeenCalledTimes(2)
+    // Ao abrir a Visão geral também roda a geração de recorrências; aqui contam só os ambientes.
+    const created = fakeSupabase.rpc.mock.calls.filter(([fn]) => fn === 'create_workspace')
+    expect(created).toHaveLength(2)
     expect(fakeSupabase.rpc).toHaveBeenCalledWith('create_workspace', {
       p_kind: 'personal',
       p_name: 'Pessoal',

@@ -162,6 +162,119 @@ export type Database = {
         }
         Relationships: []
       }
+      recurrences: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          day_of_month: number
+          description: string
+          destination_account_id: string | null
+          end_on: string | null
+          ended_at: string | null
+          frequency: Database["public"]["Enums"]["recurrence_frequency"]
+          generate_from: string
+          id: string
+          month_of_year: number | null
+          notes: string | null
+          paused_at: string | null
+          start_on: string
+          type: Database["public"]["Enums"]["transaction_type"]
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          amount_cents: number
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day_of_month: number
+          description: string
+          destination_account_id?: string | null
+          end_on?: string | null
+          ended_at?: string | null
+          frequency?: Database["public"]["Enums"]["recurrence_frequency"]
+          generate_from?: string
+          id?: string
+          month_of_year?: number | null
+          notes?: string | null
+          paused_at?: string | null
+          start_on: string
+          type: Database["public"]["Enums"]["transaction_type"]
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day_of_month?: number
+          description?: string
+          destination_account_id?: string | null
+          end_on?: string | null
+          ended_at?: string | null
+          frequency?: Database["public"]["Enums"]["recurrence_frequency"]
+          generate_from?: string
+          id?: string
+          month_of_year?: number | null
+          notes?: string | null
+          paused_at?: string | null
+          start_on?: string
+          type?: Database["public"]["Enums"]["transaction_type"]
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurrences_account_fk"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "recurrences_account_fk"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "recurrences_category_fk"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "recurrences_destination_account_fk"
+            columns: ["workspace_id", "destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "recurrences_destination_account_fk"
+            columns: ["workspace_id", "destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "recurrences_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           account_id: string
@@ -177,6 +290,8 @@ export type Database = {
           notes: string | null
           occurred_on: string
           paid_on: string | null
+          recurrence_id: string | null
+          recurrence_on: string | null
           reference_on: string | null
           status: Database["public"]["Enums"]["transaction_status"]
           type: Database["public"]["Enums"]["transaction_type"]
@@ -198,6 +313,8 @@ export type Database = {
           notes?: string | null
           occurred_on: string
           paid_on?: string | null
+          recurrence_id?: string | null
+          recurrence_on?: string | null
           reference_on?: never
           status?: Database["public"]["Enums"]["transaction_status"]
           type: Database["public"]["Enums"]["transaction_type"]
@@ -218,6 +335,8 @@ export type Database = {
           notes?: string | null
           occurred_on?: string
           paid_on?: string | null
+          recurrence_id?: string | null
+          recurrence_on?: string | null
           reference_on?: never
           status?: Database["public"]["Enums"]["transaction_status"]
           type?: Database["public"]["Enums"]["transaction_type"]
@@ -258,6 +377,13 @@ export type Database = {
             columns: ["workspace_id", "destination_account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_recurrence_fk"
+            columns: ["workspace_id", "recurrence_id"]
+            isOneToOne: false
+            referencedRelation: "recurrences"
             referencedColumns: ["workspace_id", "id"]
           },
           {
@@ -393,6 +519,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      generate_recurring_transactions: {
+        Args: { p_workspace_id: string }
+        Returns: number
+      }
       report_paid_totals: {
         Args: { p_from: string; p_to: string; p_workspace_id: string }
         Returns: {
@@ -407,6 +537,7 @@ export type Database = {
     Enums: {
       account_kind: "checking" | "savings" | "cash" | "digital_wallet" | "other"
       category_kind: "income" | "expense"
+      recurrence_frequency: "monthly" | "yearly"
       transaction_status: "pending" | "paid" | "canceled"
       transaction_type: "income" | "expense" | "transfer"
       workspace_kind: "personal" | "mei"
@@ -540,6 +671,7 @@ export const Constants = {
     Enums: {
       account_kind: ["checking", "savings", "cash", "digital_wallet", "other"],
       category_kind: ["income", "expense"],
+      recurrence_frequency: ["monthly", "yearly"],
       transaction_status: ["pending", "paid", "canceled"],
       transaction_type: ["income", "expense", "transfer"],
       workspace_kind: ["personal", "mei"],

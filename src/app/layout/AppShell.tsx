@@ -54,7 +54,8 @@ export function AppShell({
               <NavLink
                 key={label}
                 to={path ? `/app/${workspace.id}/${path}` : `/app/${workspace.id}`}
-                end
+                // Início do ambiente só fica ativo nele mesmo; módulos ficam ativos nas subpáginas.
+                end={path === ''}
                 className={({ isActive }) =>
                   cn(
                     'relative flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none focus-visible:ring-inset',
