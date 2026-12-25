@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import type { AccountRow } from '@/features/accounts/types'
 import type { CategoryRow, TransactionRow } from '@/features/transactions/types'
 import type { RecurrenceRow } from '@/features/recurrences/types'
+import type { BudgetRow, GoalRow } from '@/features/planning/types'
 import { addMonths, addDays, todayInTimeZone, toIsoDate } from '@/lib/finance/dates'
 import { GENERATION_WINDOW_DAYS, recurrenceDates } from '@/features/recurrences/schedule'
 import { invoiceForPayment, invoiceForPurchase } from '@/features/cards/invoice'
@@ -37,6 +38,8 @@ export const fakeState = {
   recurrenceWriteError: null as { code: string; message?: string } | null,
   /** Chamadas a generate_recurring_transactions (por ambiente). */
   generateCalls: 0,
+  budgets: [] as BudgetRow[],
+  goals: [] as GoalRow[],
 }
 
 const listeners = new Set<AuthListener>()
@@ -269,6 +272,57 @@ function applyCardRules(row: TransactionRow): { error: { code: string; message: 
   return null
 }
 
+let planningSeq = 0
+
+export function makeGoal(overrides: Partial<GoalRow> = {}): GoalRow {
+  planningSeq += 1
+  return {
+    id: `goal-${planningSeq}`,
+    workspace_id: 'ws-personal',
+    name: `Meta ${planningSeq}`,
+    target_cents: 100000,
+    target_month: null,
+    account_id: 'acc-1',
+    completed_at: null,
+    archived_at: null,
+    created_by: 'user-1',
+    created_at: `2026-12-24T00:00:${String(planningSeq).padStart(2, '0')}Z`,
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
+  }
+}
+
+export function makeBudget(overrides: Partial<BudgetRow> = {}): BudgetRow {
+  planningSeq += 1
+  return {
+    id: `budget-${planningSeq}`,
+    workspace_id: 'ws-personal',
+    category_id: 'cat-1',
+    effective_from: '2026-12-01',
+    limit_cents: 10000,
+    created_by: 'user-1',
+    created_at: '2026-12-24T00:00:00Z',
+    updated_at: '2026-12-24T00:00:00Z',
+    ...overrides,
+  }
+}
+
+/** Mesmas regras do trigger private.validate_goal e do índice de uma meta ativa por conta. */
+function goalRuleError(row: GoalRow): { code: string; message?: string } | null {
+  const account = fakeState.accounts.find((a) => a.id === row.account_id)
+  if (account?.kind === 'credit_card') {
+    return { code: '22023', message: 'A meta precisa de uma conta de dinheiro, não de um cartão.' }
+  }
+  const active = (g: GoalRow) => g.completed_at === null && g.archived_at === null
+  if (
+    active(row) &&
+    fakeState.goals.some((g) => g.id !== row.id && g.account_id === row.account_id && active(g))
+  ) {
+    return { code: '23505' }
+  }
+  return null
+}
+
 function balanceRows(): Row[] {
   return fakeState.accounts.map((a) => ({
     account_id: a.id,
@@ -460,6 +514,33 @@ function query(table: string) {
       return { data: targets.map((t) => ({ id: t.id })), error: null }
     }
 
+    if (table === 'category_budgets') {
+      const rows = (fakeState.budgets as unknown as Row[]).filter((r) => filters.every((f) => f(r)))
+      return { data: rows.map((r) => ({ ...r })), error: null }
+    }
+
+    if (table === 'goals') {
+      if (operation === 'select') {
+        const rows = (fakeState.goals as unknown as Row[]).filter((r) => filters.every((f) => f(r)))
+        return { data: rows.map((r) => ({ ...r })), error: null }
+      }
+      if (operation === 'insert') {
+        const row = makeGoal(payload as Partial<GoalRow>)
+        const rule = goalRuleError(row)
+        if (rule) return { data: null, error: rule }
+        fakeState.goals.push(row)
+        return { data: null, error: null }
+      }
+      const targets = fakeState.goals.filter((r) => filters.every((f) => f(r as unknown as Row)))
+      for (const target of targets) {
+        const next = { ...target, ...(payload as Partial<GoalRow>) }
+        const rule = goalRuleError(next)
+        if (rule) return { data: null, error: rule }
+        Object.assign(target, next)
+      }
+      return { data: targets.map((t) => ({ id: t.id })), error: null }
+    }
+
     return { data: null, error: { message: `tabela não simulada: ${table}` } }
   }
 
@@ -585,6 +666,37 @@ export const fakeSupabase = {
       }
       return { data: group, error: null }
     }
+    if (fn === 'set_category_budget') {
+      // Mesma regra da função do banco: 1º dia do mês, uma linha por (categoria, mês).
+      const a = rawArgs as {
+        p_workspace_id: string
+        p_category_id: string
+        p_month: string
+        p_limit_cents: number | null
+      }
+      const category = fakeState.categories.find((c) => c.id === a.p_category_id)
+      if (category?.kind !== 'expense') {
+        return {
+          data: null,
+          error: { code: '22023', message: 'Orçamento só vale para categorias de despesa.' },
+        }
+      }
+      const from = `${a.p_month.slice(0, 7)}-01`
+      const existing = fakeState.budgets.find(
+        (b) => b.category_id === a.p_category_id && b.effective_from === from,
+      )
+      if (existing) existing.limit_cents = a.p_limit_cents
+      else
+        fakeState.budgets.push(
+          makeBudget({
+            workspace_id: a.p_workspace_id,
+            category_id: a.p_category_id,
+            effective_from: from,
+            limit_cents: a.p_limit_cents,
+          }),
+        )
+      return { data: null, error: null }
+    }
     if (fn === 'report_paid_totals') {
       // Mesma regra da função do banco: pagos, sem transferências, mês do pagamento.
       if (fakeState.reportLoadError) return { data: null, error: { message: 'falha' } }
@@ -649,6 +761,9 @@ export function resetFakeSupabase() {
   fakeState.recurrences = []
   fakeState.recurrenceWriteError = null
   fakeState.generateCalls = 0
+  fakeState.budgets = []
+  fakeState.goals = []
+  planningSeq = 0
   recurrenceSeq = 0
   accountSeq = 0
   categorySeq = 0

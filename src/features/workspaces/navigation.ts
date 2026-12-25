@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Landmark,
   Settings,
+  Target,
   type LucideIcon,
 } from 'lucide-react'
 import type { WorkspaceKind } from '@/features/workspaces/types'
@@ -33,6 +34,7 @@ export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
     { label: moduleLabels.personal.accounts, path: 'contas', icon: Landmark },
     // Só no Pessoal por ora (CLAUDE.md §4); o banco já aceita cartão no MEI.
     { label: 'Cartões', path: 'cartoes', icon: CreditCard },
+    { label: 'Planejamento', path: 'planejamento', icon: Target },
     { label: 'Relatórios', path: 'relatorios', icon: ChartColumn },
     { label: 'Configurações', path: 'configuracoes', icon: Settings },
   ],

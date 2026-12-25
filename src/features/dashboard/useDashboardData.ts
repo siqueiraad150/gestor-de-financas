@@ -7,6 +7,8 @@ import { listCategories, listPendingDueUntil, listTransactions } from '@/feature
 import type { Category, Transaction } from '@/features/transactions/types'
 import { ensureRecurrencesGenerated } from '@/features/recurrences/sync'
 import { listCardTransactions } from '@/features/cards/api'
+import { listBudgetEntries } from '@/features/planning/api'
+import type { BudgetEntry } from '@/features/planning/types'
 
 export interface DashboardData {
   accounts: Account[]
@@ -17,6 +19,8 @@ export interface DashboardData {
   pendingDue: Transaction[]
   /** Compras e pagamentos de cartão (para faturas). */
   cardTransactions: Transaction[]
+  /** Limites por categoria (orçamento). */
+  budgetEntries: BudgetEntry[]
 }
 
 export type DashboardState =
@@ -26,18 +30,20 @@ export type DashboardState =
 
 async function load(workspaceId: string, today: IsoDate): Promise<DashboardState> {
   await ensureRecurrencesGenerated(workspaceId)
-  const [accounts, categories, month, pending, cards] = await Promise.all([
+  const [accounts, categories, month, pending, cards, budgets] = await Promise.all([
     listAccounts(workspaceId),
     listCategories(workspaceId),
     listTransactions(workspaceId, monthRange(yearMonthOf(today))),
     listPendingDueUntil(workspaceId, dueWindowEnd(today)),
     listCardTransactions(workspaceId, today),
+    listBudgetEntries(workspaceId),
   ])
   if (!accounts.ok) return { status: 'error', message: accounts.message }
   if (!categories.ok) return { status: 'error', message: categories.message }
   if (!month.ok) return { status: 'error', message: month.message }
   if (!pending.ok) return { status: 'error', message: pending.message }
   if (!cards.ok) return { status: 'error', message: cards.message }
+  if (!budgets.ok) return { status: 'error', message: budgets.message }
   return {
     status: 'ready',
     data: {
@@ -46,6 +52,7 @@ async function load(workspaceId: string, today: IsoDate): Promise<DashboardState
       monthTransactions: month.data,
       pendingDue: pending.data,
       cardTransactions: cards.data,
+      budgetEntries: budgets.data,
     },
   }
 }

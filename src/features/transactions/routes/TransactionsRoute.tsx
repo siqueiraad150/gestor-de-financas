@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   Ban,
   CheckCheck,
-  ChevronLeft,
-  ChevronRight,
   CircleAlert,
   Landmark,
   MoreHorizontal,
@@ -38,7 +36,6 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { negateCents, type Cents } from '@/lib/finance/money'
 import {
-  addYearMonths,
   formatDateBR,
   formatDayHeaderBR,
   formatYearMonthBR,
@@ -55,6 +52,7 @@ import type { Account } from '@/features/accounts/types'
 import { markTransactionPaid } from '@/features/transactions/api'
 import { TransactionFormDialog } from '@/features/transactions/components/TransactionFormDialog'
 import { CancelTransactionDialog } from '@/features/transactions/components/CancelTransactionDialog'
+import { MonthNav } from '@/components/shared/MonthNav'
 import { MovementsTabs } from '@/features/transactions/components/MovementsTabs'
 import {
   displayStatus,
@@ -160,49 +158,6 @@ export function TransactionsRoute() {
         />
       )}
     </>
-  )
-}
-
-function MonthNav({
-  month,
-  current,
-  onChange,
-}: {
-  month: YearMonth
-  current: YearMonth
-  onChange: (month: YearMonth) => void
-}) {
-  const label = formatYearMonthBR(month)
-  return (
-    <nav aria-label="Mês" className="mt-6 flex flex-wrap items-center gap-2">
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Mês anterior"
-        onClick={() => onChange(addYearMonths(month, -1))}
-      >
-        <ChevronLeft aria-hidden="true" />
-      </Button>
-      <h2
-        aria-live="polite"
-        className="font-display min-w-48 text-center text-2xl tracking-tight first-letter:uppercase"
-      >
-        {label}
-      </h2>
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Próximo mês"
-        onClick={() => onChange(addYearMonths(month, 1))}
-      >
-        <ChevronRight aria-hidden="true" />
-      </Button>
-      {month !== current && (
-        <Button variant="ghost" size="sm" onClick={() => onChange(current)}>
-          Voltar para o mês atual
-        </Button>
-      )}
-    </nav>
   )
 }
 

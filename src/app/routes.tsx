@@ -10,6 +10,8 @@ import { TransactionsRoute } from '@/features/transactions/routes/TransactionsRo
 import { RecurrencesRoute } from '@/features/recurrences/RecurrencesRoute'
 import { CardsRoute } from '@/features/cards/CardsRoute'
 import { CardRoute } from '@/features/cards/CardRoute'
+import { BudgetRoute } from '@/features/planning/BudgetRoute'
+import { GoalsRoute } from '@/features/planning/GoalsRoute'
 import { ReportsRoute } from '@/features/reports/ReportsRoute'
 import { SettingsRoute } from '@/features/settings/SettingsRoute'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
@@ -69,6 +71,8 @@ export const routes: RouteObject[] = [
                   { path: 'contas', element: <AccountsRoute /> },
                   { path: 'cartoes', element: <CardsRoute /> },
                   { path: 'cartoes/:cardId', element: <CardRoute /> },
+                  { path: 'planejamento', element: <BudgetRoute /> },
+                  { path: 'planejamento/metas', element: <GoalsRoute /> },
                   { path: 'relatorios', element: <ReportsRoute /> },
                   { path: 'configuracoes', element: <SettingsRoute /> },
                 ],

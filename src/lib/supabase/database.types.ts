@@ -149,6 +149,120 @@ export type Database = {
           },
         ]
       }
+      category_budgets: {
+        Row: {
+          category_id: string
+          created_at: string
+          created_by: string | null
+          effective_from: string
+          id: string
+          limit_cents: number | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          created_by?: string | null
+          effective_from: string
+          id?: string
+          limit_cents?: number | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          created_by?: string | null
+          effective_from?: string
+          id?: string
+          limit_cents?: number | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_budgets_category_fk"
+            columns: ["workspace_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "category_budgets_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      goals: {
+        Row: {
+          account_id: string
+          archived_at: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          target_cents: number
+          target_month: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          archived_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          target_cents: number
+          target_month?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          archived_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          target_cents?: number
+          target_month?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goals_account_fk"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["workspace_id", "account_id"]
+          },
+          {
+            foreignKeyName: "goals_account_fk"
+            columns: ["workspace_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "goals_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -566,6 +680,15 @@ export type Database = {
           transaction_count: number
           type: Database["public"]["Enums"]["transaction_type"]
         }[]
+      }
+      set_category_budget: {
+        Args: {
+          p_category_id: string
+          p_limit_cents: number
+          p_month: string
+          p_workspace_id: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

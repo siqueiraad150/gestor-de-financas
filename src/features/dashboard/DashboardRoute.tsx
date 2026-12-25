@@ -17,6 +17,8 @@ import { MonthResultPanel } from '@/features/dashboard/components/MonthResultPan
 import { greetingFor } from '@/features/dashboard/greeting'
 import { dueAgenda, expensesByCategory, invoiceAgenda } from '@/features/dashboard/insights'
 import { CardsPanel } from '@/features/dashboard/components/CardsPanel'
+import { BudgetAlertsPanel } from '@/features/dashboard/components/BudgetAlertsPanel'
+import { buildMonthBudget } from '@/features/planning/budget'
 import { useDashboardData, type DashboardData } from '@/features/dashboard/useDashboardData'
 import { AccountsIllustration } from '@/features/accounts/components/AccountsIllustration'
 import { BalancePanel } from '@/features/accounts/components/BalancePanel'
@@ -119,6 +121,9 @@ export function DashboardRoute() {
             monthLabel={month}
             transactionsPath={transactionsPath}
             cardsPath={`/app/${workspace.id}/cartoes`}
+            planningPath={
+              workspace.kind === 'personal' ? `/app/${workspace.id}/planejamento` : null
+            }
             reload={reload}
           />
         )}
@@ -133,6 +138,7 @@ function ReadyOverview({
   monthLabel,
   transactionsPath,
   cardsPath,
+  planningPath,
   reload,
 }: {
   data: DashboardData
@@ -140,6 +146,8 @@ function ReadyOverview({
   monthLabel: string
   transactionsPath: string
   cardsPath: string
+  /** Só no ambiente Pessoal (Planejamento ainda não existe no MEI). */
+  planningPath: string | null
   reload: () => Promise<void>
 }) {
   return (
@@ -162,6 +170,18 @@ function ReadyOverview({
           transactionsPath={transactionsPath}
         />
       </div>
+      {planningPath && (
+        <BudgetAlertsPanel
+          budget={buildMonthBudget(
+            yearMonthOf(today),
+            data.budgetEntries,
+            data.categories,
+            data.monthTransactions,
+          )}
+          monthLabel={monthLabel}
+          planningPath={planningPath}
+        />
+      )}
       <CardsPanel
         accounts={data.accounts}
         cardTransactions={data.cardTransactions}

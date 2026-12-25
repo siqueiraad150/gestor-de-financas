@@ -448,6 +448,25 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Planejamento: orçamento e metas (Fase 3)
+
+Rotas `/app/:workspaceId/planejamento` (orçamento do mês, `?mes=AAAA-MM`) e `/planejamento/metas`, só no ambiente Pessoal, em `src/features/planning`:
+
+- **Orçamento** (regras aprovadas em 2026-12-25):
+  - limite mensal por categoria de despesa; vale do mês em que foi definido em diante, até a próxima alteração (meses anteriores mantêm o valor antigo);
+  - remover o limite grava "sem limite" a partir do mês, sem apagar o histórico;
+  - gasto = despesas pagas no mês pela data do pagamento (compra no cartão: data da compra); pendentes aparecem à parte ("a pagar; se pagar, sobram R$ X"); transferências, pagamento de fatura e canceladas não entram;
+  - situação: até 80% "No limite", de 80% a 100% "Perto do limite", acima de 100% "Estourou", sempre com ícone e texto;
+  - exemplo: limite R$ 800, R$ 650 pagos e R$ 100 pendentes → "R$ 650,00 de R$ 800,00 (81%) · Perto do limite · sobram R$ 150,00; se pagar, sobram R$ 50,00".
+- **Metas**:
+  - nome, valor-alvo, prazo opcional (mês) e uma conta de dinheiro vinculada; progresso = saldo atual da conta; guardar = transferir para ela (não é despesa);
+  - uma meta ativa por conta; cartão não pode ser a conta da meta;
+  - por mês = o que falta ÷ meses até o prazo, contando o atual, arredondado para cima (R$ 6.000 até dez/2027 com R$ 1.500 em dez/2026 → R$ 346,16/mês);
+  - situações: Em andamento, Alcançada, Prazo vencido, Concluída, Arquivada; concluir e arquivar podem ser desfeitos (Reativar).
+- **Visão geral** (Pessoal): painel "Orçamento do mês" só com as categorias perto do limite ou estouradas.
+- **Banco** (migration `20261226120000_planning.sql`): tabelas `category_budgets` (uma linha por categoria e mês de início) e `goals`, função `set_category_budget` (`security invoker`), RLS por papel, histórico no `audit_log`; testes em `008_planning.sql`.
+- **Limitações**: o "saldo previsto" e o resultado do mês não consideram metas; uma conta guarda uma meta por vez; não há orçamento para receitas nem no ambiente MEI.
+
 ### Cartões e faturas (Fase 3)
 
 Rotas `/app/:workspaceId/cartoes` e `/cartoes/:cardId?fatura=AAAA-MM` (só no ambiente Pessoal, por ora), em `src/features/cards`:
