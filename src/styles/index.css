@@ -249,3 +249,19 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Impressão / salvar PDF: fundo branco, sem avisos flutuantes; tabelas sem rolagem cortada. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+  }
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+}

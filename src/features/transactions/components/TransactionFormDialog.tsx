@@ -43,6 +43,9 @@ import {
 } from '@/features/recurrences/schedule'
 import { regenerateRecurrences } from '@/features/recurrences/sync'
 import type { Category, Transaction, TransactionType } from '@/features/transactions/types'
+import { MeiIncomeFields } from '@/features/mei/components/MeiIncomeFields'
+import { meiValuesFrom, meiValuesToInput } from '@/features/mei/meiIncome'
+import type { Client } from '@/features/mei/types'
 import {
   NOTES_MAX,
   validateTransactionForm,
@@ -61,6 +64,10 @@ interface TransactionFormDialogProps {
   transaction?: Transaction
   /** Nova movimentação já com esta conta (ex.: "Nova compra" na tela do cartão). */
   defaultAccountId?: string
+  /** Tipo já escolhido numa nova movimentação (Recebimentos/Despesas do MEI). */
+  defaultType?: TransactionType
+  /** Presente no ambiente MEI: recebimento pede natureza, cliente e meio. */
+  clients?: Client[]
   onSaved: () => void | Promise<void>
 }
 
@@ -97,10 +104,11 @@ function initialValues(
   transaction: Transaction | undefined,
   today: IsoDate,
   defaultAccountId = '',
+  defaultType: TransactionType = 'expense',
 ): TransactionFormValues {
   if (!transaction) {
     return {
-      type: 'expense',
+      type: defaultType,
       description: '',
       amount: '',
       accountId: defaultAccountId,
@@ -135,11 +143,18 @@ function TransactionForm({
   categories,
   transaction,
   defaultAccountId,
+  defaultType,
+  clients,
   onSaved,
   onDone,
 }: Omit<TransactionFormDialogProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
   const isEdit = !!transaction
-  const [values, setValues] = useState(() => initialValues(transaction, today, defaultAccountId))
+  const [values, setValues] = useState(() =>
+    initialValues(transaction, today, defaultAccountId, defaultType),
+  )
+  const [mei, setMei] = useState(() => meiValuesFrom(transaction))
+  const [meiError, setMeiError] = useState<string | undefined>()
+  const isMeiIncome = !!clients && values.type === 'income'
   const [installments, setInstallments] = useState(1)
   const [errors, setErrors] = useState<TransactionFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -202,10 +217,14 @@ function TransactionForm({
     const validation = validateTransactionForm(
       card ? { ...values, settled: true, paidOn: values.occurredOn, dueOn: '' } : values,
     )
+    const meiInput = isMeiIncome ? meiValuesToInput(mei) : null
+    if (meiInput && !meiInput.ok) setMeiError(meiInput.error)
     if (!validation.ok) {
       setErrors(validation.errors)
       return
     }
+    if (meiInput && !meiInput.ok) return
+    const input = meiInput?.ok ? { ...validation.data, ...meiInput.data } : validation.data
     setSubmitting(true)
     if (card && installmentCount > 1) {
       const result = await createInstallmentPurchase(workspaceId, {
@@ -228,8 +247,8 @@ function TransactionForm({
       return
     }
     const result = transaction
-      ? await updateTransaction(transaction.id, validation.data)
-      : await createTransaction(workspaceId, validation.data)
+      ? await updateTransaction(transaction.id, input)
+      : await createTransaction(workspaceId, input)
     if (!result.ok) {
       setFormError(result.message)
       setSubmitting(false)
@@ -310,6 +329,19 @@ function TransactionForm({
           destinationOptions={options.destination}
           categoryOptions={categoryOptions}
         />
+
+        {isMeiIncome && (
+          <MeiIncomeFields
+            idPrefix="tx-mei"
+            values={mei}
+            onChange={(v) => {
+              setMei(v)
+              setMeiError(undefined)
+            }}
+            clients={clients}
+            error={meiError}
+          />
+        )}
 
         <Field data-invalid={!!errors.occurredOn}>
           <FieldLabel htmlFor="tx-occurred">Data</FieldLabel>

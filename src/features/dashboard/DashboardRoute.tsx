@@ -25,6 +25,7 @@ import { BalancePanel } from '@/features/accounts/components/BalancePanel'
 import { summarizeAccounts } from '@/features/accounts/summary'
 import { summarizeMonth } from '@/features/transactions/rules'
 import { useCurrentWorkspace } from '@/features/workspaces/currentWorkspace'
+import { MeiOverviewPanel } from '@/features/mei/components/MeiOverviewPanel'
 import { workspaceKindInfo } from '@/features/workspaces/workspaceKinds'
 
 export function DashboardRoute() {
@@ -125,6 +126,7 @@ export function DashboardRoute() {
               workspace.kind === 'personal' ? `/app/${workspace.id}/planejamento` : null
             }
             reload={reload}
+            meiWorkspaceId={workspace.kind === 'mei' ? workspace.id : null}
           />
         )}
       </div>
@@ -140,7 +142,9 @@ function ReadyOverview({
   cardsPath,
   planningPath,
   reload,
+  meiWorkspaceId,
 }: {
+  meiWorkspaceId: string | null
   data: DashboardData
   today: IsoDate
   monthLabel: string
@@ -153,6 +157,7 @@ function ReadyOverview({
   return (
     <div className="grid gap-6">
       <BalancePanel summary={summarizeAccounts(data.accounts)} />
+      {meiWorkspaceId && <MeiOverviewPanel workspaceId={meiWorkspaceId} today={today} />}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Vencimentos primeiro no DOM: é o mais urgente (leitores de tela e celular). */}
         <DueAgendaPanel

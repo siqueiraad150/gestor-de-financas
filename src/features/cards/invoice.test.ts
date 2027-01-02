@@ -34,6 +34,12 @@ function tx(overrides: Partial<Transaction>): Transaction {
     recurrenceId: null,
     invoiceOn: d('2027-01-10'),
     installment: null,
+    clientId: null,
+    paymentMethod: null,
+    revenueKind: null,
+    reversalOf: null,
+    crossTransfer: null,
+    importRef: null,
     createdAt: '2026-12-15T00:00:00Z',
     ...overrides,
   }

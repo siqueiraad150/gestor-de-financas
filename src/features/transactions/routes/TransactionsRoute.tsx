@@ -12,6 +12,10 @@ import {
   CreditCard,
   Repeat,
   Search,
+  ArrowLeftRight,
+  FileUp,
+  Tags,
+  Undo2,
   Paperclip,
   FileText,
 } from 'lucide-react'
@@ -75,6 +79,39 @@ import {
 import { transactionTypeInfo } from '@/features/transactions/typeInfo'
 import type { Category, Transaction, TransactionType } from '@/features/transactions/types'
 import { useMonthData, type MonthData } from '@/features/transactions/useMonthData'
+import { ClassifyIncomeDialog } from '@/features/transactions/components/ClassifyIncomeDialog'
+import { ReversalDialog } from '@/features/transactions/components/ReversalDialog'
+import { WorkspaceTransferDialog } from '@/features/transactions/components/WorkspaceTransferDialog'
+import { useWorkspaces } from '@/features/workspaces/useWorkspaces'
+import { useClients } from '@/features/mei/useClients'
+import { paymentMethodLabels, revenueKindShort, isRevenue } from '@/features/mei/labels'
+import type { Client } from '@/features/mei/types'
+
+/** all = Movimentações; income/expense = Recebimentos/Despesas do MEI (mesma tela, tipo fixo). */
+export type MovementsVariant = 'all' | 'income' | 'expense'
+
+const variantText: Record<
+  MovementsVariant,
+  { title: string; description: string; create: string }
+> = {
+  all: {
+    title: 'Movimentações',
+    description:
+      'Receitas, despesas e transferências do mês. O realizado conta pela data do pagamento; o que está pendente aparece separado.',
+    create: 'Nova movimentação',
+  },
+  income: {
+    title: 'Recebimentos',
+    description:
+      'Tudo o que entrou no MEI no mês. Só venda e serviço contam como faturamento: classifique cada recebimento (PIX não é, por si só, faturamento).',
+    create: 'Novo recebimento',
+  },
+  expense: {
+    title: 'Despesas',
+    description: 'Gastos do MEI no mês, pela data do pagamento. Pendentes aparecem separados.',
+    create: 'Nova despesa',
+  },
+}
 
 type TypeFilter = 'all' | TransactionType
 type StatusFilter = 'all' | 'paid' | 'pending' | 'canceled'
@@ -92,8 +129,14 @@ function monthFromParam(value: string | null, fallback: YearMonth): YearMonth {
   }
 }
 
-export function TransactionsRoute() {
+export function TransactionsRoute({ variant = 'all' }: { variant?: MovementsVariant }) {
   const workspace = useCurrentWorkspace()
+  const workspacesState = useWorkspaces()
+  const other = workspacesState.workspaces.find((w) => w.id !== workspace.id && !w.archived_at)
+  const isMei = workspace.kind === 'mei'
+  const { clients } = useClients(workspace.id, isMei)
+  const [transferOpen, setTransferOpen] = useState(false)
+  const text = variantText[variant]
   // "Hoje" no fuso do ambiente, fixado na montagem (evita Date em render).
   const [today] = useState(() => todayInTimeZone(workspace.time_zone))
   const [searchParams, setSearchParams] = useSearchParams()
@@ -120,24 +163,38 @@ export function TransactionsRoute() {
     <>
       <PageHeader
         eyebrow={`Ambiente ${workspaceKindInfo[workspace.kind].label}`}
-        title="Movimentações"
-        description="Receitas, despesas e transferências do mês. O realizado conta pela data do pagamento; o que está pendente aparece separado."
+        title={text.title}
+        description={text.description}
         actions={
           <>
             {state.status === 'ready' && state.data.transactions.length > 0 && (
               <ExportMenu options={transactionExportOptions(workspace.id, month, state.data)} />
             )}
+            {variant === 'all' && hasActiveAccounts && (
+              <Button size="lg" variant="outline" asChild>
+                <Link to={`/app/${workspace.id}/movimentacoes/importar`}>
+                  <FileUp data-icon="inline-start" aria-hidden="true" />
+                  Importar extrato
+                </Link>
+              </Button>
+            )}
+            {variant === 'all' && hasActiveAccounts && other && (
+              <Button size="lg" variant="outline" onClick={() => setTransferOpen(true)}>
+                <ArrowLeftRight data-icon="inline-start" aria-hidden="true" />
+                Entre ambientes
+              </Button>
+            )}
             {hasActiveAccounts && (
               <Button size="lg" onClick={() => setForm({ open: true })}>
                 <Plus data-icon="inline-start" aria-hidden="true" />
-                Nova movimentação
+                {text.create}
               </Button>
             )}
           </>
         }
       />
 
-      <MovementsTabs workspaceId={workspace.id} />
+      {variant === 'all' && <MovementsTabs workspaceId={workspace.id} />}
 
       <MonthNav month={month} current={yearMonthOf(today)} onChange={goToMonth} />
 
@@ -156,6 +213,8 @@ export function TransactionsRoute() {
               onCreate={() => setForm({ open: true })}
               onEdit={(transaction) => setForm({ open: true, transaction })}
               reload={reload}
+              variant={variant}
+              clients={isMei ? clients : null}
             />
           ))}
       </div>
@@ -169,6 +228,19 @@ export function TransactionsRoute() {
           accounts={state.data.accounts}
           categories={state.data.categories}
           transaction={form.open ? form.transaction : undefined}
+          defaultType={variant === 'all' ? undefined : variant}
+          clients={isMei ? clients : undefined}
+          onSaved={reload}
+        />
+      )}
+      {state.status === 'ready' && other && (
+        <WorkspaceTransferDialog
+          open={transferOpen}
+          onOpenChange={setTransferOpen}
+          workspace={workspace}
+          other={other}
+          accounts={state.data.accounts}
+          today={today}
           onSaved={reload}
         />
       )}
@@ -184,6 +256,8 @@ function TransactionsContent({
   onCreate,
   onEdit,
   reload,
+  variant,
+  clients,
 }: {
   data: MonthData
   month: YearMonth
@@ -192,16 +266,24 @@ function TransactionsContent({
   onCreate: () => void
   onEdit: (t: Transaction) => void
   reload: () => Promise<void>
+  variant: MovementsVariant
+  /** Ambiente MEI: clientes (e recebimentos com natureza). */
+  clients: Client[] | null
 }) {
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(variant)
+  const [onlyUnclassified, setOnlyUnclassified] = useState(false)
+  const [classifying, setClassifying] = useState<Transaction | null>(null)
+  const [reversing, setReversing] = useState<Transaction | null>(null)
+  const clientsById = useMemo(() => new Map((clients ?? []).map((c) => [c.id, c])), [clients])
+  const needsClass = (t: Transaction) =>
+    !!clients && t.type === 'income' && t.status !== 'canceled' && !t.revenueKind
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [accountFilter, setAccountFilter] = useState<string>(ALL)
   const [search, setSearch] = useState('')
   const [canceling, setCanceling] = useState<Transaction | null>(null)
   const [attaching, setAttaching] = useState<AttachTarget | null>(null)
   const workspace = useCurrentWorkspace()
-  // Documentos existem só no Pessoal por ora (a área do MEI virá com Notas fiscais).
-  const canAttach = workspace.kind === 'personal'
+  const canAttach = true
 
   const accountsById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts])
   const categoriesById = useMemo(
@@ -221,6 +303,7 @@ function TransactionsContent({
     (t) =>
       (typeFilter === 'all' || t.type === typeFilter) &&
       (statusFilter === 'all' || t.status === statusFilter) &&
+      (!onlyUnclassified || needsClass(t)) &&
       matchesSearch(t, search, {
         category: t.categoryId ? categoriesById.get(t.categoryId)?.name : undefined,
         accounts: [t.accountId, t.destinationAccountId]
@@ -230,7 +313,12 @@ function TransactionsContent({
   )
   const groups = groupByDay(visible)
   const filtered =
-    typeFilter !== 'all' || statusFilter !== 'all' || accountFilter !== ALL || search.trim() !== ''
+    typeFilter !== variant ||
+    statusFilter !== 'all' ||
+    accountFilter !== ALL ||
+    search.trim() !== '' ||
+    onlyUnclassified
+  const unclassifiedCount = data.transactions.filter(needsClass).length
 
   async function markPaid(t: Transaction) {
     const result = await markTransactionPaid(t.id, today)
@@ -265,19 +353,31 @@ function TransactionsContent({
             className="h-8 pl-8"
           />
         </div>
-        <SegmentedControl<TypeFilter>
-          label="Filtrar por tipo"
-          size="sm"
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={[
-            { value: 'all', label: 'Todas' },
-            { value: 'income', label: 'Receitas' },
-            { value: 'expense', label: 'Despesas' },
-            { value: 'transfer', label: 'Transferências' },
-          ]}
-          className="max-w-full overflow-x-auto"
-        />
+        {variant === 'all' && (
+          <SegmentedControl<TypeFilter>
+            label="Filtrar por tipo"
+            size="sm"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[
+              { value: 'all', label: 'Todas' },
+              { value: 'income', label: 'Receitas' },
+              { value: 'expense', label: 'Despesas' },
+              { value: 'transfer', label: 'Transferências' },
+            ]}
+            className="max-w-full overflow-x-auto"
+          />
+        )}
+        {clients && variant !== 'expense' && unclassifiedCount > 0 && (
+          <Button
+            variant={onlyUnclassified ? 'secondary' : 'outline'}
+            size="sm"
+            aria-pressed={onlyUnclassified}
+            onClick={() => setOnlyUnclassified((v) => !v)}
+          >
+            <Tags data-icon="inline-start" aria-hidden="true" />A classificar ({unclassifiedCount})
+          </Button>
+        )}
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
           <SelectTrigger size="sm" aria-label="Filtrar por situação" className="min-w-36">
             <SelectValue />
@@ -308,7 +408,8 @@ function TransactionsContent({
             variant="ghost"
             size="sm"
             onClick={() => {
-              setTypeFilter('all')
+              setTypeFilter(variant)
+              setOnlyUnclassified(false)
               setStatusFilter('all')
               setAccountFilter(ALL)
               setSearch('')
@@ -364,6 +465,15 @@ function TransactionsContent({
                         onMarkPaid={() => markPaid(t)}
                         onCancel={() => setCanceling(t)}
                         documents={data.documentsByTransaction.get(t.id) ?? []}
+                        mei={
+                          clients
+                            ? {
+                                client: t.clientId ? clientsById.get(t.clientId) : undefined,
+                                onClassify: () => setClassifying(t),
+                              }
+                            : undefined
+                        }
+                        onReverse={() => setReversing(t)}
                         onAttach={
                           canAttach
                             ? () =>
@@ -388,6 +498,20 @@ function TransactionsContent({
         transaction={canceling}
         onOpenChange={(open) => !open && setCanceling(null)}
         onCanceled={reload}
+      />
+      {clients && (
+        <ClassifyIncomeDialog
+          transaction={classifying}
+          clients={clients}
+          onOpenChange={(open) => !open && setClassifying(null)}
+          onSaved={reload}
+        />
+      )}
+      <ReversalDialog
+        transaction={reversing}
+        today={today}
+        onOpenChange={(open) => !open && setReversing(null)}
+        onSaved={reload}
       />
       <UploadDocumentDialog
         open={attaching !== null}
@@ -511,6 +635,8 @@ function TransactionRow({
   onCancel,
   documents,
   onAttach,
+  mei,
+  onReverse,
 }: {
   transaction: Transaction
   status: DisplayStatus
@@ -523,6 +649,8 @@ function TransactionRow({
   documents: FinanceDocument[]
   /** Ausente = não dá para anexar aqui. */
   onAttach?: () => void
+  mei?: { client: Client | undefined; onClassify: () => void }
+  onReverse: () => void
 }) {
   const info = transactionTypeInfo[t.type]
   const Icon = info.icon
@@ -538,8 +666,11 @@ function TransactionRow({
   const signed =
     t.type === 'transfer' && !accountFilter ? t.amount : signedAmountFor(t, accountFilter)
 
-  const details =
-    t.type === 'transfer'
+  const details = t.crossTransfer
+    ? t.crossTransfer.direction === 'out'
+      ? `${origin} → outro ambiente`
+      : `Outro ambiente → ${origin}`
+    : t.type === 'transfer'
       ? `${origin} → ${destination}`
       : `${category?.name ?? 'Sem categoria'} · ${origin}`
 
@@ -598,6 +729,35 @@ function TransactionRow({
             <StatusLabel status={status} />
           )}
           {dateHint && <span>{dateHint}</span>}
+          {t.reversalOf && (
+            <span className="bg-muted text-foreground/80 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium">
+              <Undo2 className="size-3" aria-hidden="true" />
+              Estorno
+            </span>
+          )}
+          {mei && t.type === 'income' && !canceled && (
+            <>
+              {t.revenueKind ? (
+                <span
+                  className={cn(
+                    'rounded px-1.5 py-0.5 font-medium',
+                    isRevenue(t.revenueKind)
+                      ? 'bg-income-soft text-income-strong'
+                      : 'bg-muted text-foreground/80',
+                  )}
+                >
+                  {revenueKindShort[t.revenueKind]}
+                  {!isRevenue(t.revenueKind) && ' · não é faturamento'}
+                </span>
+              ) : (
+                <span className="bg-pending-soft text-pending-strong rounded px-1.5 py-0.5 font-medium">
+                  A classificar
+                </span>
+              )}
+              {mei.client && <span>{mei.client.name}</span>}
+              {t.paymentMethod && <span>{paymentMethodLabels[t.paymentMethod]}</span>}
+            </>
+          )}
           {documents.length > 0 && (
             <span className="inline-flex items-center gap-1" title="Tem comprovante anexado">
               <Paperclip className="size-3" aria-hidden="true" />
@@ -638,10 +798,24 @@ function TransactionRow({
                 {t.type === 'income' ? 'Marcar como recebida' : 'Marcar como paga'}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={onEdit}>
-              <Pencil aria-hidden="true" />
-              Editar
-            </DropdownMenuItem>
+            {mei && t.type === 'income' && (
+              <DropdownMenuItem onSelect={mei.onClassify}>
+                <Tags aria-hidden="true" />
+                Classificar recebimento
+              </DropdownMenuItem>
+            )}
+            {!t.crossTransfer && (
+              <DropdownMenuItem onSelect={onEdit}>
+                <Pencil aria-hidden="true" />
+                Editar
+              </DropdownMenuItem>
+            )}
+            {t.status === 'paid' && t.type !== 'transfer' && !t.reversalOf && (
+              <DropdownMenuItem onSelect={onReverse}>
+                <Undo2 aria-hidden="true" />
+                Estornar
+              </DropdownMenuItem>
+            )}
             {documents.map((doc) => (
               <DropdownMenuItem key={doc.id} onSelect={() => void openDocument(doc)}>
                 <FileText aria-hidden="true" />

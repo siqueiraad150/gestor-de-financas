@@ -1,9 +1,11 @@
-import { toCents } from '@/lib/finance/money'
+import { toCents, type Cents } from '@/lib/finance/money'
 import { toIsoDate, type IsoDate } from '@/lib/finance/dates'
 import { supabase } from '@/lib/supabase/client'
 import type { ApiResult } from '@/features/workspaces/api'
 import type {
   Category,
+  PaymentMethod,
+  RevenueKind,
   Transaction,
   TransactionInput,
   TransactionRow,
@@ -62,6 +64,15 @@ export function toTransaction(row: TransactionRow): Transaction {
             count: row.installment_count,
           }
         : null,
+    clientId: row.client_id,
+    paymentMethod: row.payment_method,
+    revenueKind: row.revenue_kind,
+    reversalOf: row.reversal_of_id,
+    crossTransfer:
+      row.transfer_group && row.transfer_direction
+        ? { group: row.transfer_group, direction: row.transfer_direction }
+        : null,
+    importRef: row.import_ref,
     createdAt: row.created_at,
   }
 }
@@ -145,6 +156,10 @@ function toRow(input: TransactionInput) {
     due_on: input.dueOn,
     paid_on: input.paidOn,
     notes: input.notes,
+    // Campos do MEI: ausentes (undefined) não mexem no que já está gravado.
+    ...(input.clientId !== undefined && { client_id: input.clientId }),
+    ...(input.paymentMethod !== undefined && { payment_method: input.paymentMethod }),
+    ...(input.revenueKind !== undefined && { revenue_kind: input.revenueKind }),
   }
 }
 
@@ -168,6 +183,10 @@ async function updateRow(
   id: string,
   changes: Partial<Omit<ReturnType<typeof toRow>, 'status'>> & {
     status?: TransactionRow['status']
+    client_id?: string | null
+    payment_method?: PaymentMethod | null
+    revenue_kind?: RevenueKind | null
+    import_ref?: string | null
   },
 ): Promise<ApiResult<null>> {
   try {
@@ -197,4 +216,142 @@ export function markTransactionPaid(id: string, paidOn: IsoDate) {
 /** Cancela (nunca exclui): sai dos totais e continua no histórico. */
 export function cancelTransaction(id: string) {
   return updateRow(id, { status: 'canceled' })
+}
+
+/** MEI: classifica um recebimento (natureza, cliente e meio). */
+export function classifyIncome(
+  id: string,
+  input: {
+    revenueKind: RevenueKind | null
+    clientId: string | null
+    paymentMethod: PaymentMethod | null
+  },
+) {
+  return updateRow(id, {
+    revenue_kind: input.revenueKind,
+    client_id: input.clientId,
+    payment_method: input.paymentMethod,
+  })
+}
+
+/**
+ * Estorno: nova movimentação ligada à original, com sinal contrário nos totais (regra do banco).
+ * A soma dos estornos não passa do valor original.
+ */
+export async function createReversal(
+  transactionId: string,
+  input: { amount: Cents; on: IsoDate; description: string | null },
+): Promise<ApiResult<null>> {
+  try {
+    const { error } = await supabase.rpc('create_reversal', {
+      p_transaction_id: transactionId,
+      p_amount_cents: input.amount,
+      p_on: input.on,
+      ...(input.description ? { p_description: input.description } : {}),
+    })
+    if (error) return { ok: false, message: saveErrorMessage(error) }
+    return { ok: true, data: null }
+  } catch {
+    return { ok: false, message: SAVE_ERROR }
+  }
+}
+
+/** Transferência entre ambientes: dois lados ligados, nenhum é receita nem despesa. */
+export async function createWorkspaceTransfer(input: {
+  fromAccountId: string
+  toAccountId: string
+  amount: Cents
+  on: IsoDate
+  description: string
+}): Promise<ApiResult<null>> {
+  try {
+    const { error } = await supabase.rpc('create_workspace_transfer', {
+      p_from_account_id: input.fromAccountId,
+      p_to_account_id: input.toAccountId,
+      p_amount_cents: input.amount,
+      p_on: input.on,
+      p_description: input.description,
+    })
+    if (error) {
+      return {
+        ok: false,
+        message:
+          error.code === '42501'
+            ? 'Você precisa poder editar os dois ambientes.'
+            : saveErrorMessage(error),
+      }
+    }
+    return { ok: true, data: null }
+  } catch {
+    return { ok: false, message: SAVE_ERROR }
+  }
+}
+
+/** Todas as pendências (a pagar e a receber) do ambiente, por vencimento. */
+export async function listPending(workspaceId: string): Promise<ApiResult<Transaction[]>> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'pending')
+      .order('due_on', { ascending: true })
+    if (error) return { ok: false, message: LOAD_ERROR }
+    return { ok: true, data: data.map(toTransaction) }
+  } catch {
+    return { ok: false, message: LOAD_ERROR }
+  }
+}
+
+/** Movimentações de uma conta num intervalo de datas (conciliação do extrato). */
+export async function listAccountTransactions(
+  workspaceId: string,
+  accountId: string,
+  range: { start: IsoDate; end: IsoDate },
+): Promise<ApiResult<Transaction[]>> {
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .eq('account_id', accountId)
+      .gte('occurred_on', range.start)
+      .lte('occurred_on', range.end)
+    if (error) return { ok: false, message: LOAD_ERROR }
+    return { ok: true, data: data.map(toTransaction) }
+  } catch {
+    return { ok: false, message: LOAD_ERROR }
+  }
+}
+
+/** Linha importada do extrato (paga, com identificador da linha para não duplicar). */
+export async function createImportedTransaction(
+  workspaceId: string,
+  input: TransactionInput & { importRef: string },
+): Promise<ApiResult<null>> {
+  try {
+    const { error } = await supabase.from('transactions').insert({
+      workspace_id: workspaceId,
+      type: input.type,
+      ...toRow(input),
+      import_ref: input.importRef,
+    })
+    if (error) {
+      return {
+        ok: false,
+        message:
+          error.code === '23505'
+            ? 'Essa linha do extrato já foi importada.'
+            : saveErrorMessage(error),
+      }
+    }
+    return { ok: true, data: null }
+  } catch {
+    return { ok: false, message: SAVE_ERROR }
+  }
+}
+
+/** Conciliação: a pendência existente vira paga na data do extrato e guarda a linha. */
+export function reconcilePending(id: string, paidOn: IsoDate, importRef: string) {
+  return updateRow(id, { status: 'paid', paid_on: paidOn, import_ref: importRef })
 }

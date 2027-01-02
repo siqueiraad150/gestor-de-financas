@@ -16,6 +16,13 @@ import { GoalRoute } from '@/features/planning/GoalRoute'
 import { DocumentsRoute } from '@/features/documents/DocumentsRoute'
 import { ReportsRoute } from '@/features/reports/ReportsRoute'
 import { SettingsRoute } from '@/features/settings/SettingsRoute'
+import { PayablesRoute } from '@/features/payables/PayablesRoute'
+import { ImportStatementRoute } from '@/features/imports/ImportStatementRoute'
+import { ClientsRoute } from '@/features/mei/ClientsRoute'
+import { FiscalNotesRoute } from '@/features/mei/FiscalNotesRoute'
+import { RevenueRoute } from '@/features/mei/RevenueRoute'
+import { ObligationsRoute } from '@/features/mei/ObligationsRoute'
+import { FiscalNotesArchiveRoute, MeiOnly, ReportsIndexRoute } from '@/features/mei/MeiOnly'
 import { DashboardRoute } from '@/features/dashboard/DashboardRoute'
 import { OnboardingRoute } from '@/features/workspaces/routes/OnboardingRoute'
 import { WorkspaceIndexRedirect } from '@/features/workspaces/routes/WorkspaceIndexRedirect'
@@ -70,6 +77,8 @@ export const routes: RouteObject[] = [
                   { index: true, element: <DashboardRoute /> },
                   { path: 'movimentacoes', element: <TransactionsRoute /> },
                   { path: 'movimentacoes/recorrencias', element: <RecurrencesRoute /> },
+                  { path: 'movimentacoes/importar', element: <ImportStatementRoute /> },
+                  { path: 'contas-a-pagar', element: <PayablesRoute /> },
                   { path: 'contas', element: <AccountsRoute /> },
                   { path: 'cartoes', element: <CardsRoute /> },
                   { path: 'cartoes/:cardId', element: <CardRoute /> },
@@ -77,7 +86,23 @@ export const routes: RouteObject[] = [
                   { path: 'planejamento/metas', element: <GoalsRoute /> },
                   { path: 'planejamento/metas/:goalId', element: <GoalRoute /> },
                   { path: 'documentos', element: <DocumentsRoute /> },
-                  { path: 'relatorios', element: <ReportsRoute /> },
+                  { path: 'relatorios', element: <ReportsIndexRoute /> },
+                  {
+                    element: <MeiOnly />,
+                    children: [
+                      { path: 'recebimentos', element: <TransactionsRoute variant="income" /> },
+                      { path: 'despesas', element: <TransactionsRoute variant="expense" /> },
+                      { path: 'clientes', element: <ClientsRoute /> },
+                      { path: 'notas-fiscais', element: <FiscalNotesRoute /> },
+                      {
+                        path: 'notas-fiscais/arquivos',
+                        element: <FiscalNotesArchiveRoute />,
+                      },
+                      { path: 'faturamento', element: <RevenueRoute /> },
+                      { path: 'obrigacoes', element: <ObligationsRoute /> },
+                      { path: 'relatorios/resultado', element: <ReportsRoute /> },
+                    ],
+                  },
                   { path: 'configuracoes', element: <SettingsRoute /> },
                 ],
               },

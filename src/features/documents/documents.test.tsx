@@ -230,7 +230,7 @@ describe('Comprovante na movimentação', () => {
     expect(await screen.findByRole('menuitem', { name: 'Ver comprovante' })).toBeInTheDocument()
   })
 
-  it('no MEI não oferece anexar (Documentos é do Pessoal por ora)', async () => {
+  it('no MEI também oferece anexar comprovante', async () => {
     const user = userEvent.setup()
     fakeState.workspaces = [makeWorkspace('mei')]
     fakeState.accounts = [makeAccount({ id: 'bank', workspace_id: 'ws-mei' })]
@@ -243,6 +243,6 @@ describe('Comprovante na movimentação', () => {
     renderApp('/app/ws-mei/movimentacoes')
     await user.click(await screen.findByRole('button', { name: 'Ações de “Material”' }))
     await screen.findByRole('menuitem', { name: 'Editar' })
-    expect(screen.queryByRole('menuitem', { name: 'Anexar comprovante' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Anexar comprovante' })).toBeInTheDocument()
   })
 })

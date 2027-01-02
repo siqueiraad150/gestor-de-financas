@@ -1,7 +1,11 @@
 import { negateCents } from '@/lib/finance/money'
 import { date, money, raw, text, toCsv } from '@/lib/finance/csv'
 import type { Account } from '@/features/accounts/types'
-import { transactionTypeLabels } from '@/features/transactions/rules'
+import {
+  effectiveAmount,
+  signedAmountFor,
+  transactionTypeLabels,
+} from '@/features/transactions/rules'
 import type { Category, Transaction, TransactionStatus } from '@/features/transactions/types'
 
 export const TRANSACTIONS_CSV_HEADER = [
@@ -54,7 +58,13 @@ export function transactionsCsv(
       text(t.categoryId ? categoryName.get(t.categoryId) : ''),
       text(accountName.get(t.accountId)),
       text(t.destinationAccountId ? accountName.get(t.destinationAccountId) : ''),
-      money(t.type === 'expense' ? negateCents(t.amount) : t.amount),
+      money(
+        t.crossTransfer
+          ? signedAmountFor(t)
+          : t.type === 'expense'
+            ? negateCents(effectiveAmount(t))
+            : effectiveAmount(t),
+      ),
       date(t.dueOn),
       date(t.paidOn),
       raw(t.installment ? `${t.installment.number}/${t.installment.count}` : ''),

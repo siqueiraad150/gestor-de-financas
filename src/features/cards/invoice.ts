@@ -1,3 +1,4 @@
+import { effectiveAmount } from '@/features/transactions/rules'
 import { addCents, subtractCents, sumCents, ZERO_CENTS, type Cents } from '@/lib/finance/money'
 import {
   addYearMonths,
@@ -121,7 +122,7 @@ export function buildInvoices(
   let credit = ZERO_CENTS
   return [...groups.keys()].sort().map((dueOn) => {
     const g = groups.get(dueOn)!
-    const total = sumCents(g.purchases.map((t) => t.amount))
+    const total = sumCents(g.purchases.map(effectiveAmount))
     const paid = sumCents(g.payments.map((t) => t.amount))
     const creditApplied = credit
     const balance = subtractCents(total, addCents(paid, creditApplied))

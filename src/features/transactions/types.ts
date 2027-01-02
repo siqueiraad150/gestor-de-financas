@@ -7,6 +7,9 @@ export type TransactionStatus = Enums<'transaction_status'>
 export type CategoryKind = Enums<'category_kind'>
 export type TransactionRow = Tables<'transactions'>
 export type CategoryRow = Tables<'categories'>
+export type PaymentMethod = Enums<'payment_method'>
+export type RevenueKind = Enums<'revenue_kind'>
+export type TransferDirection = Enums<'transfer_direction'>
 
 export interface Category {
   id: string
@@ -38,6 +41,18 @@ export interface Transaction {
   invoiceOn: IsoDate | null
   /** Compra parcelada no cartão. */
   installment: { group: string; number: number; count: number } | null
+  /** MEI: cliente do recebimento. */
+  clientId: string | null
+  /** Meio de pagamento informado (não define a natureza). */
+  paymentMethod: PaymentMethod | null
+  /** MEI: natureza do recebimento (faturamento ou não); null = a classificar. */
+  revenueKind: RevenueKind | null
+  /** Estorno: movimentação original. Entra nos totais com sinal contrário. */
+  reversalOf: string | null
+  /** Transferência entre ambientes: grupo e lado (sai/entra). */
+  crossTransfer: { group: string; direction: TransferDirection } | null
+  /** Linha do extrato importado. */
+  importRef: string | null
   createdAt: string
 }
 
@@ -54,4 +69,8 @@ export interface TransactionInput {
   dueOn: IsoDate | null
   paidOn: IsoDate | null
   notes: string | null
+  /** MEI (recebimento): cliente, meio e natureza. */
+  clientId?: string | null
+  paymentMethod?: PaymentMethod | null
+  revenueKind?: RevenueKind | null
 }

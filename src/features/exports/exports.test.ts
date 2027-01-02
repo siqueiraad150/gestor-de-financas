@@ -38,6 +38,12 @@ function tx(overrides: Partial<Transaction>): Transaction {
     recurrenceId: null,
     invoiceOn: null,
     installment: null,
+    clientId: null,
+    paymentMethod: null,
+    revenueKind: null,
+    reversalOf: null,
+    crossTransfer: null,
+    importRef: null,
     createdAt: `2026-12-01T00:00:${String(seq).padStart(2, '0')}Z`,
     ...overrides,
   }

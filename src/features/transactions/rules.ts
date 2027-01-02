@@ -37,10 +37,15 @@ export interface MonthSummary {
  * - cancelada sai de todos os totais.
  * Recebe as movimentações já filtradas pelo mês (reference_on dentro do mês).
  */
+/** Valor com o sinal do efeito nos totais: estorno conta ao contrário da original. */
+export function effectiveAmount(t: Pick<Transaction, 'amount' | 'reversalOf'>): Cents {
+  return t.reversalOf ? negateCents(t.amount) : t.amount
+}
+
 export function summarizeMonth(transactions: readonly Transaction[]): MonthSummary {
   const pick = (type: TransactionType, status: TransactionStatus) =>
     sumCents(
-      transactions.filter((t) => t.type === type && t.status === status).map((t) => t.amount),
+      transactions.filter((t) => t.type === type && t.status === status).map(effectiveAmount),
     )
   const incomePaid = pick('income', 'paid')
   const expensePaid = pick('expense', 'paid')
@@ -55,8 +60,10 @@ export function summarizeMonth(transactions: readonly Transaction[]): MonthSumma
 
 /** Efeito da movimentação numa conta específica (para filtros por conta e extratos). */
 export function signedAmountFor(t: Transaction, accountId?: string): Cents {
-  if (t.type === 'income') return t.amount
-  if (t.type === 'expense') return negateCents(t.amount)
+  if (t.type === 'income') return effectiveAmount(t)
+  if (t.type === 'expense') return negateCents(effectiveAmount(t))
+  // Transferência entre ambientes: um só lado neste ambiente.
+  if (t.crossTransfer) return t.crossTransfer.direction === 'in' ? t.amount : negateCents(t.amount)
   // Transferência: sai da origem, entra no destino; sem conta informada, efeito total é zero.
   if (accountId && t.destinationAccountId === accountId) return t.amount
   if (accountId && t.accountId === accountId) return negateCents(t.amount)

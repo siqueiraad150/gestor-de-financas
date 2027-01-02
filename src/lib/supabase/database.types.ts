@@ -110,6 +110,61 @@ export type Database = {
           },
         ]
       }
+      business_profiles: {
+        Row: {
+          activity: string | null
+          city: string | null
+          cnpj: string | null
+          created_at: string
+          does_commerce: boolean
+          does_industry: boolean
+          does_services: boolean
+          has_employee: boolean
+          id: string
+          legal_name: string | null
+          opened_on: string | null
+          state: string | null
+          trade_name: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity?: string | null
+          city?: string | null
+          cnpj?: string | null
+          created_at?: string
+          does_commerce?: boolean
+          does_industry?: boolean
+          does_services?: boolean
+          has_employee?: boolean
+          id?: string
+          legal_name?: string | null
+          opened_on?: string | null
+          state?: string | null
+          trade_name?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          activity?: string | null
+          city?: string | null
+          cnpj?: string | null
+          created_at?: string
+          does_commerce?: boolean
+          does_industry?: boolean
+          does_services?: boolean
+          has_employee?: boolean
+          id?: string
+          legal_name?: string | null
+          opened_on?: string | null
+          state?: string | null
+          trade_name?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           archived_at: string | null
@@ -198,6 +253,52 @@ export type Database = {
           },
         ]
       }
+      clients: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          document: string | null
+          email: string | null
+          id: string
+          kind: Database["public"]["Enums"]["client_kind"]
+          name: string
+          notes: string | null
+          phone: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          document?: string | null
+          email?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["client_kind"]
+          name: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          document?: string | null
+          email?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["client_kind"]
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       documents: {
         Row: {
           created_at: string
@@ -258,6 +359,113 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      fiscal_notes: {
+        Row: {
+          amount_cents: number
+          cancel_reason: string | null
+          canceled_at: string | null
+          client_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          document_id: string | null
+          id: string
+          issued_on: string
+          kind: Database["public"]["Enums"]["fiscal_note_kind"]
+          notes: string | null
+          number: string
+          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
+          series: string | null
+          status: Database["public"]["Enums"]["fiscal_note_status"]
+          transaction_id: string | null
+          updated_at: string
+          verification_code: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          cancel_reason?: string | null
+          canceled_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          document_id?: string | null
+          id?: string
+          issued_on: string
+          kind?: Database["public"]["Enums"]["fiscal_note_kind"]
+          notes?: string | null
+          number: string
+          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
+          series?: string | null
+          status?: Database["public"]["Enums"]["fiscal_note_status"]
+          transaction_id?: string | null
+          updated_at?: string
+          verification_code?: string | null
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number
+          cancel_reason?: string | null
+          canceled_at?: string | null
+          client_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          document_id?: string | null
+          id?: string
+          issued_on?: string
+          kind?: Database["public"]["Enums"]["fiscal_note_kind"]
+          notes?: string | null
+          number?: string
+          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
+          series?: string | null
+          status?: Database["public"]["Enums"]["fiscal_note_status"]
+          transaction_id?: string | null
+          updated_at?: string
+          verification_code?: string | null
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      fiscal_parameters: {
+        Row: {
+          id: string
+          key: string
+          legal_basis: string
+          notes: string | null
+          source_url: string
+          unit: string
+          valid_from: string
+          value: number
+          verified_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          key: string
+          legal_basis: string
+          notes?: string | null
+          source_url: string
+          unit: string
+          valid_from: string
+          value: number
+          verified_on: string
+        }
+        Update: {
+          id?: string
+          key?: string
+          legal_basis?: string
+          notes?: string | null
+          source_url?: string
+          unit?: string
+          valid_from?: string
+          value?: number
+          verified_on?: string
+        }
+        Relationships: []
       }
       goal_contributions: {
         Row: {
@@ -377,6 +585,58 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      mei_obligations: {
+        Row: {
+          amount_cents: number | null
+          canceled_at: string | null
+          created_at: string
+          created_by: string | null
+          done_on: string | null
+          due_on: string
+          id: string
+          kind: Database["public"]["Enums"]["obligation_kind"]
+          notes: string | null
+          reference_on: string
+          title: string | null
+          transaction_id: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number | null
+          canceled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_on?: string | null
+          due_on?: string
+          id?: string
+          kind: Database["public"]["Enums"]["obligation_kind"]
+          notes?: string | null
+          reference_on: string
+          title?: string | null
+          transaction_id?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          amount_cents?: number | null
+          canceled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_on?: string | null
+          due_on?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["obligation_kind"]
+          notes?: string | null
+          reference_on?: string
+          title?: string | null
+          transaction_id?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -515,6 +775,13 @@ export type Database = {
       }
       transactions: {
         Row: {
+          client_id: string | null
+          import_ref: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"] | null
+          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id: string | null
+          transfer_direction: Database["public"]["Enums"]["transfer_direction"] | null
+          transfer_group: string | null
           account_id: string
           amount_cents: number
           canceled_at: string | null
@@ -542,6 +809,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          client_id?: string | null
+          import_ref?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
+          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id?: string | null
+          transfer_direction?: Database["public"]["Enums"]["transfer_direction"] | null
+          transfer_group?: string | null
           account_id: string
           amount_cents: number
           canceled_at?: string | null
@@ -568,6 +842,13 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          client_id?: string | null
+          import_ref?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
+          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id?: string | null
+          transfer_direction?: Database["public"]["Enums"]["transfer_direction"] | null
+          transfer_group?: string | null
           account_id?: string
           amount_cents?: number
           canceled_at?: string | null
@@ -773,6 +1054,15 @@ export type Database = {
         }
         Returns: string
       }
+      create_reversal: {
+        Args: {
+          p_amount_cents: number
+          p_description?: string
+          p_on: string
+          p_transaction_id: string
+        }
+        Returns: Database["public"]["Tables"]["transactions"]["Row"]
+      }
       create_workspace: {
         Args: {
           p_kind: Database["public"]["Enums"]["workspace_kind"]
@@ -796,9 +1086,33 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_workspace_transfer: {
+        Args: {
+          p_amount_cents: number
+          p_description: string
+          p_from_account_id: string
+          p_on: string
+          p_to_account_id: string
+        }
+        Returns: string
+      }
+      delete_my_account: {
+        Args: { p_confirmation: string }
+        Returns: undefined
+      }
       generate_recurring_transactions: {
         Args: { p_workspace_id: string }
         Returns: number
+      }
+      mei_revenue_totals: {
+        Args: { p_from: string; p_to: string; p_workspace_id: string }
+        Returns: {
+          month: string
+          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
+          total_cents: number
+          transaction_count: number
+          with_document: boolean
+        }[]
       }
       report_paid_totals: {
         Args: { p_from: string; p_to: string; p_workspace_id: string }
@@ -833,6 +1147,13 @@ export type Database = {
       recurrence_frequency: "monthly" | "yearly"
       transaction_status: "pending" | "paid" | "canceled"
       transaction_type: "income" | "expense" | "transfer"
+      client_kind: "person" | "company"
+      fiscal_note_kind: "nfse" | "nfe" | "nfce" | "other"
+      fiscal_note_status: "issued" | "canceled"
+      obligation_kind: "das" | "dasn_simei" | "custom"
+      payment_method: "pix" | "cash" | "bank_transfer" | "card" | "boleto" | "other"
+      revenue_kind: "commerce" | "industry" | "services" | "own_funds" | "loan" | "refund" | "other_non_revenue"
+      transfer_direction: "out" | "in"
       workspace_kind: "personal" | "mei"
       workspace_role: "owner" | "editor" | "viewer"
     }
@@ -975,6 +1296,13 @@ export const Constants = {
       recurrence_frequency: ["monthly", "yearly"],
       transaction_status: ["pending", "paid", "canceled"],
       transaction_type: ["income", "expense", "transfer"],
+      client_kind: ["person", "company"],
+      fiscal_note_kind: ["nfse", "nfe", "nfce", "other"],
+      fiscal_note_status: ["issued", "canceled"],
+      obligation_kind: ["das", "dasn_simei", "custom"],
+      payment_method: ["pix", "cash", "bank_transfer", "card", "boleto", "other"],
+      revenue_kind: ["commerce", "industry", "services", "own_funds", "loan", "refund", "other_non_revenue"],
+      transfer_direction: ["out", "in"],
       workspace_kind: ["personal", "mei"],
       workspace_role: ["owner", "editor", "viewer"],
     },

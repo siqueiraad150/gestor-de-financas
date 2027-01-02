@@ -46,6 +46,138 @@ export const fakeState = {
   /** Bucket privado "documents": caminho → tipo e tamanho. */
   storage: {} as Record<string, { contentType: string; size: number }>,
   storageUploadError: false,
+  /** Tabelas do MEI (mesmas colunas do banco). */
+  mei: {
+    clients: [] as Row[],
+    business_profiles: [] as Row[],
+    fiscal_notes: [] as Row[],
+    mei_obligations: [] as Row[],
+  } as Record<MeiTable, Row[]>,
+  fiscalParameters: [] as Row[],
+  accountDeleted: false,
+}
+
+type MeiTable = 'clients' | 'business_profiles' | 'fiscal_notes' | 'mei_obligations'
+let meiSeq = 0
+
+/** Parâmetros legais como estão na migration (fonte e data de verificação). */
+export function defaultFiscalParameters(): Row[] {
+  const base = {
+    unit: 'cents',
+    verified_on: '2027-01-01',
+    notes: null,
+  }
+  return [
+    {
+      ...base,
+      key: 'mei_annual_revenue_limit',
+      valid_from: '2018-01-01',
+      value: 8100000,
+      legal_basis: 'LC 123/2006, art. 18-A, § 1º',
+      source_url: 'https://www.gov.br/memp/pt-br/prospera-mei/teto-do-mei',
+    },
+    {
+      ...base,
+      key: 'mei_annual_revenue_limit',
+      valid_from: '2027-01-01',
+      value: 11000000,
+      legal_basis: 'LC nº 238/2026',
+      source_url: 'https://www.gov.br/memp/pt-br/prospera-mei/teto-do-mei',
+    },
+    {
+      ...base,
+      key: 'das_due_day',
+      valid_from: '2018-01-01',
+      value: 20,
+      unit: 'day',
+      legal_basis: 'Resolução CGSN nº 140/2018',
+      source_url: 'https://www.gov.br/receitafederal',
+    },
+    {
+      ...base,
+      key: 'dasn_simei_due_month_day',
+      valid_from: '2018-01-01',
+      value: 531,
+      unit: 'month_day',
+      legal_basis: 'Resolução CGSN nº 140/2018',
+      source_url: 'https://www.gov.br/empresas-e-negocios',
+    },
+  ]
+}
+
+/** Mesmo cálculo do gatilho do banco para o vencimento das obrigações. */
+function obligationDue(row: Row): string {
+  const ref = String(row.reference_on)
+  if (row.kind === 'das') {
+    const next = addMonths(toIsoDate(`${ref.slice(0, 7)}-01`), 1)
+    return `${next.slice(0, 7)}-20`
+  }
+  if (row.kind === 'dasn_simei') return `${Number(ref.slice(0, 4)) + 1}-05-31`
+  return ref
+}
+
+function meiDefaults(table: MeiTable, row: Row): Row {
+  meiSeq += 1
+  const common = {
+    id: `${table}-${meiSeq}`,
+    created_at: '2027-01-01T00:00:00Z',
+    updated_at: '2027-01-01T00:00:00Z',
+    created_by: 'user-1',
+  }
+  if (table === 'clients')
+    return {
+      ...common,
+      document: null,
+      email: null,
+      phone: null,
+      notes: null,
+      archived_at: null,
+      ...row,
+    }
+  if (table === 'business_profiles')
+    return {
+      ...common,
+      legal_name: null,
+      trade_name: null,
+      cnpj: null,
+      opened_on: null,
+      activity: null,
+      does_commerce: false,
+      does_industry: false,
+      does_services: false,
+      city: null,
+      state: null,
+      has_employee: false,
+      ...row,
+    }
+  if (table === 'fiscal_notes')
+    return {
+      ...common,
+      series: null,
+      client_id: null,
+      revenue_kind: null,
+      description: null,
+      verification_code: null,
+      status: 'issued',
+      canceled_at: null,
+      cancel_reason: null,
+      transaction_id: null,
+      document_id: null,
+      notes: null,
+      ...row,
+    }
+  const ob: Row = {
+    ...common,
+    title: null,
+    done_on: null,
+    amount_cents: null,
+    transaction_id: null,
+    notes: null,
+    canceled_at: null,
+    ...row,
+  }
+  if (ob.kind === 'das') ob.reference_on = `${String(ob.reference_on).slice(0, 7)}-01`
+  return { ...ob, due_on: obligationDue(ob) }
 }
 
 const listeners = new Set<AuthListener>()
@@ -161,6 +293,13 @@ export function makeTransaction(overrides: Partial<TransactionRow> = {}): Transa
     installment_group: null,
     installment_number: null,
     installment_count: null,
+    client_id: null,
+    payment_method: null,
+    revenue_kind: null,
+    reversal_of_id: null,
+    transfer_group: null,
+    transfer_direction: null,
+    import_ref: null,
     created_at: `2026-12-24T00:00:${String(transactionSeq).padStart(2, '0')}Z`,
     updated_at: '2026-12-24T00:00:00Z',
     ...overrides,
@@ -627,6 +766,56 @@ function query(table: string) {
       return { data: targets.map((t) => ({ id: t.id })), error: null }
     }
 
+    if (table === 'fiscal_parameters') {
+      return { data: fakeState.fiscalParameters.map((r) => ({ ...r })), error: null }
+    }
+
+    if (table in fakeState.mei) {
+      const t = table as MeiTable
+      const rows = fakeState.mei[t]
+      const matching = () => rows.filter((r) => filters.every((f) => f(r)))
+      if (operation === 'select') {
+        const out = matching().map((r) => ({ ...r }))
+        if (orderBy) out.sort((a, b) => String(a[orderBy!]).localeCompare(String(b[orderBy!])))
+        return { data: out, error: null }
+      }
+      if (operation === 'insert') {
+        if (t === 'clients' && payload.document) {
+          const dup = rows.some(
+            (r) =>
+              r.workspace_id === payload.workspace_id &&
+              r.document === payload.document &&
+              r.archived_at === null,
+          )
+          if (dup) return { data: null, error: { code: '23505' } }
+        }
+        if (t === 'fiscal_notes') {
+          const dup = rows.some(
+            (r) =>
+              r.workspace_id === payload.workspace_id &&
+              r.kind === payload.kind &&
+              (r.series ?? '') === (payload.series ?? '') &&
+              r.number === payload.number,
+          )
+          if (dup) return { data: null, error: { code: '23505' } }
+        }
+        rows.push(meiDefaults(t, payload))
+        return { data: null, error: null }
+      }
+      if (fakeState.updateMatchesNothing) return { data: [], error: null }
+      const targets = matching()
+      for (const target of targets) {
+        if (t === 'fiscal_notes' && target.status === 'canceled')
+          return { data: null, error: { code: '55000' } }
+        Object.assign(target, payload)
+        if (t === 'mei_obligations') target.due_on = obligationDue(target)
+      }
+      return {
+        data: targets.map((r) => ({ id: r.id, workspace_id: r.workspace_id })),
+        error: null,
+      }
+    }
+
     return { data: null, error: { message: `tabela não simulada: ${table}` } }
   }
 
@@ -744,6 +933,106 @@ export const fakeSupabase = {
     })),
   },
   rpc: vi.fn(async (fn: string, rawArgs: Record<string, unknown>) => {
+    if (fn === 'mei_revenue_totals') {
+      // Recebimentos pagos por mês e natureza; estorno entra com sinal invertido.
+      const a = rawArgs as { p_workspace_id: string; p_from: string; p_to: string }
+      const groups = new Map<string, Row>()
+      for (const t of fakeState.transactions) {
+        if (t.workspace_id !== a.p_workspace_id || t.type !== 'income' || t.status !== 'paid')
+          continue
+        if (!t.paid_on || t.paid_on < a.p_from || t.paid_on > a.p_to) continue
+        const originId = t.reversal_of_id ?? t.id
+        const withDoc = fakeState.mei.fiscal_notes.some(
+          (n) => n.transaction_id === originId && n.status === 'issued',
+        )
+        const month = `${t.paid_on.slice(0, 7)}-01`
+        const key = `${month}|${t.revenue_kind}|${withDoc}`
+        const g = groups.get(key) ?? {
+          month,
+          revenue_kind: t.revenue_kind,
+          with_document: withDoc,
+          total_cents: 0,
+          transaction_count: 0,
+        }
+        g.total_cents = Number(g.total_cents) + (t.reversal_of_id ? -1 : 1) * t.amount_cents
+        g.transaction_count = Number(g.transaction_count) + 1
+        groups.set(key, g)
+      }
+      return { data: [...groups.values()], error: null }
+    }
+    if (fn === 'create_reversal') {
+      const a = rawArgs as {
+        p_transaction_id: string
+        p_amount_cents: number
+        p_on: string
+        p_description?: string | null
+      }
+      const original = fakeState.transactions.find((t) => t.id === a.p_transaction_id)
+      if (!original || original.status !== 'paid') return { data: null, error: { code: '22023' } }
+      const already = fakeState.transactions
+        .filter((t) => t.reversal_of_id === original.id && t.status !== 'canceled')
+        .reduce((n, t) => n + t.amount_cents, 0)
+      if (already + a.p_amount_cents > original.amount_cents)
+        return { data: null, error: { code: '22023' } }
+      const row = makeTransaction({
+        workspace_id: original.workspace_id,
+        type: original.type,
+        status: 'paid',
+        description: a.p_description ?? `Estorno: ${original.description}`,
+        amount_cents: a.p_amount_cents,
+        account_id: original.account_id,
+        category_id: original.category_id,
+        occurred_on: a.p_on,
+        paid_on: a.p_on,
+        reversal_of_id: original.id,
+        client_id: original.client_id,
+        revenue_kind: original.revenue_kind,
+        payment_method: original.payment_method,
+      })
+      fakeState.transactions.push(row)
+      return { data: row.id, error: null }
+    }
+    if (fn === 'create_workspace_transfer') {
+      const a = rawArgs as {
+        p_from_account_id: string
+        p_to_account_id: string
+        p_amount_cents: number
+        p_on: string
+        p_description: string
+      }
+      const from = fakeState.accounts.find((x) => x.id === a.p_from_account_id)
+      const to = fakeState.accounts.find((x) => x.id === a.p_to_account_id)
+      if (!from || !to) return { data: null, error: { code: '42501' } }
+      const group = `xfer-${transactionSeq + 1}`
+      for (const [acc, direction] of [
+        [from, 'out'],
+        [to, 'in'],
+      ] as const) {
+        fakeState.transactions.push(
+          makeTransaction({
+            workspace_id: acc.workspace_id,
+            type: 'transfer',
+            status: 'paid',
+            description: a.p_description,
+            amount_cents: a.p_amount_cents,
+            account_id: acc.id,
+            occurred_on: a.p_on,
+            paid_on: a.p_on,
+            transfer_group: group,
+            transfer_direction: direction,
+          }),
+        )
+      }
+      return { data: group, error: null }
+    }
+    if (fn === 'delete_my_account') {
+      const { p_confirmation } = rawArgs as { p_confirmation: string }
+      if (p_confirmation !== 'EXCLUIR') return { data: null, error: { code: '22023' } }
+      if (Object.keys(fakeState.storage).length > 0) return { data: null, error: { code: '55000' } }
+      fakeState.accountDeleted = true
+      fakeState.workspaces = []
+      return { data: null, error: null }
+    }
     if (fn === 'generate_recurring_transactions') {
       const { p_workspace_id } = rawArgs as { p_workspace_id: string }
       return { data: generateRecurring(p_workspace_id), error: null }
@@ -944,6 +1233,10 @@ export function resetFakeSupabase() {
   fakeState.documents = []
   fakeState.storage = {}
   fakeState.storageUploadError = false
+  fakeState.mei = { clients: [], business_profiles: [], fiscal_notes: [], mei_obligations: [] }
+  fakeState.fiscalParameters = defaultFiscalParameters()
+  fakeState.accountDeleted = false
+  meiSeq = 0
   planningSeq = 0
   recurrenceSeq = 0
   accountSeq = 0

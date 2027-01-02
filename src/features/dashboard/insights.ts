@@ -1,3 +1,4 @@
+import { effectiveAmount } from '@/features/transactions/rules'
 import { addCents, sumCents, ZERO_CENTS, type Cents } from '@/lib/finance/money'
 import { addDays, type IsoDate } from '@/lib/finance/dates'
 import type { Category, Transaction } from '@/features/transactions/types'
@@ -102,7 +103,7 @@ export function expensesByCategory(
   for (const t of transactions) {
     if (t.type !== 'expense' || t.status !== 'paid') continue
     const key = t.categoryId ?? ''
-    totals.set(key, addCents(totals.get(key) ?? ZERO_CENTS, t.amount))
+    totals.set(key, addCents(totals.get(key) ?? ZERO_CENTS, effectiveAmount(t)))
   }
   const total = sumCents(totals.values())
   const sorted = [...totals.entries()].sort((a, b) => b[1] - a[1])

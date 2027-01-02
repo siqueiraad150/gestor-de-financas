@@ -1,3 +1,4 @@
+import { effectiveAmount } from '@/features/transactions/rules'
 import { addCents, subtractCents, sumCents, ZERO_CENTS, type Cents } from '@/lib/finance/money'
 import type { YearMonth } from '@/lib/finance/dates'
 import type { Category, Transaction } from '@/features/transactions/types'
@@ -85,7 +86,7 @@ export function buildMonthBudget(
   for (const t of transactions) {
     if (t.type !== 'expense' || !t.categoryId) continue
     if (t.status === 'paid')
-      spent.set(t.categoryId, addCents(spent.get(t.categoryId) ?? ZERO_CENTS, t.amount))
+      spent.set(t.categoryId, addCents(spent.get(t.categoryId) ?? ZERO_CENTS, effectiveAmount(t)))
     else if (t.status === 'pending')
       pending.set(t.categoryId, addCents(pending.get(t.categoryId) ?? ZERO_CENTS, t.amount))
   }

@@ -37,7 +37,7 @@ export function AppShell({
       >
         Pular para o conteúdo
       </a>
-      <header className="bg-navy-900 relative isolate text-white">
+      <header className="bg-navy-900 relative isolate text-white print:hidden">
         <div aria-hidden="true" className="bg-dots pointer-events-none absolute inset-0 -z-10" />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
@@ -82,7 +82,10 @@ export function AppShell({
           </nav>
         </div>
       </header>
-      <main id="conteudo" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <main
+        id="conteudo"
+        className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 print:max-w-none print:p-0"
+      >
         {children}
       </main>
     </div>

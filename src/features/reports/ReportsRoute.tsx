@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { motion } from 'motion/react'
-import { ChevronLeft, ChevronRight, CircleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Printer } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { MoneyValue } from '@/components/shared/MoneyValue'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -15,6 +15,7 @@ import { YearChart } from '@/features/reports/components/YearChart'
 import { ExportMenu } from '@/features/exports/ExportMenu'
 import { reportCsv } from '@/features/exports/reportCsv'
 import { useYearReport } from '@/features/reports/useYearReport'
+import { MeiReportsTabs } from '@/features/mei/components/MeiReportsTabs'
 import type { CategoryTotal, YearReport } from '@/features/reports/yearReport'
 
 const monthLong = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' })
@@ -56,23 +57,30 @@ export function ReportsRoute() {
         actions={
           state.status === 'ready' &&
           state.report.hasData && (
-            <ExportMenu
-              options={[
-                {
-                  label: `Relatório de ${year}`,
-                  build: async () => ({
-                    ok: true,
-                    filename: `relatorio-${year}.csv`,
-                    content: reportCsv(state.report),
-                  }),
-                },
-              ]}
-            />
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <ExportMenu
+                options={[
+                  {
+                    label: `Relatório de ${year}`,
+                    build: async () => ({
+                      ok: true,
+                      filename: `relatorio-${year}.csv`,
+                      content: reportCsv(state.report),
+                    }),
+                  },
+                ]}
+              />
+              <Button variant="outline" onClick={() => window.print()}>
+                <Printer data-icon="inline-start" aria-hidden="true" />
+                Imprimir / salvar PDF
+              </Button>
+            </div>
           )
         }
       />
+      {workspace.kind === 'mei' && <MeiReportsTabs workspaceId={workspace.id} />}
 
-      <nav aria-label="Ano" className="mt-6 flex flex-wrap items-center gap-2">
+      <nav aria-label="Ano" className="mt-6 flex flex-wrap items-center gap-2 print:hidden">
         <Button
           variant="outline"
           size="icon"

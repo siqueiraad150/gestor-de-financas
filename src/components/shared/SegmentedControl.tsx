@@ -68,7 +68,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              'focus-visible:ring-ring/40 relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-(--duration-fast) focus-visible:ring-3 focus-visible:outline-none',
+              'focus-visible:ring-ring/40 relative flex flex-auto items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-(--duration-fast) focus-visible:ring-3 focus-visible:outline-none',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-2 text-sm sm:px-3',
               checked ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}

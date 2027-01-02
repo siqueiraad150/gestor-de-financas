@@ -30,6 +30,12 @@ function tx(overrides: Partial<Transaction> & Pick<Transaction, 'type' | 'amount
     recurrenceId: null,
     invoiceOn: null,
     installment: null,
+    clientId: null,
+    paymentMethod: null,
+    revenueKind: null,
+    reversalOf: null,
+    crossTransfer: null,
+    importRef: null,
     createdAt: `2026-12-05T10:00:0${seq % 10}Z`,
     ...overrides,
   }
@@ -204,6 +210,12 @@ describe('matchesSearch', () => {
     recurrenceId: null,
     invoiceOn: null,
     installment: null,
+    clientId: null,
+    paymentMethod: null,
+    revenueKind: null,
+    reversalOf: null,
+    crossTransfer: null,
+    importRef: null,
     createdAt: '2026-12-10T00:00:00Z',
   }
   const names = { category: 'Contas e serviços', accounts: ['Nubank'] }

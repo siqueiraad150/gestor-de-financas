@@ -40,7 +40,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, label: string, opt
 }
 
 describe('movimentações', () => {
-  it('aparece na navegação entre Visão geral e Contas', async () => {
+  it('aparece na navegação entre Visão geral e Contas a pagar', async () => {
     seed()
     renderApp('/app/ws-personal')
     const modules = await screen.findByRole('navigation', { name: 'Módulos' })
@@ -50,6 +50,7 @@ describe('movimentações', () => {
     expect(labels).toEqual([
       'Visão geral',
       'Movimentações',
+      'Contas a pagar',
       'Contas e carteiras',
       'Cartões',
       'Planejamento',

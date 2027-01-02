@@ -1,5 +1,13 @@
 import {
+  ArrowDownLeft,
   ArrowLeftRight,
+  ArrowUpRight,
+  CalendarCheck,
+  CalendarClock,
+  FileSpreadsheet,
+  Gauge,
+  ReceiptText,
+  Users,
   ChartColumn,
   CreditCard,
   FileText,
@@ -24,14 +32,12 @@ export const moduleLabels: Record<WorkspaceKind, { accounts: string }> = {
   mei: { accounts: 'Contas e caixas' },
 }
 
-/**
- * Módulos por ambiente. Lista SOMENTE o que já está implementado (CLAUDE.md: sem links quebrados).
- * Novos módulos (Contas a pagar, Recebimentos etc.) entram aqui quando prontos.
- */
+/** Módulos por ambiente (CLAUDE.md §4). Só entra aqui o que está implementado: sem links quebrados. */
 export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
   personal: [
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
     { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
+    { label: 'Contas a pagar', path: 'contas-a-pagar', icon: CalendarClock },
     { label: moduleLabels.personal.accounts, path: 'contas', icon: Landmark },
     // Só no Pessoal por ora (CLAUDE.md §4); o banco já aceita cartão no MEI.
     { label: 'Cartões', path: 'cartoes', icon: CreditCard },
@@ -43,8 +49,15 @@ export const moduleNav: Record<WorkspaceKind, ModuleNavItem[]> = {
   mei: [
     { label: 'Visão geral', path: '', icon: LayoutDashboard },
     { label: 'Movimentações', path: 'movimentacoes', icon: ArrowLeftRight },
+    { label: 'Recebimentos', path: 'recebimentos', icon: ArrowDownLeft },
+    { label: 'Despesas', path: 'despesas', icon: ArrowUpRight },
+    { label: 'Contas a pagar', path: 'contas-a-pagar', icon: CalendarClock },
+    { label: 'Clientes', path: 'clientes', icon: Users },
     { label: moduleLabels.mei.accounts, path: 'contas', icon: Landmark },
-    { label: 'Relatórios', path: 'relatorios', icon: ChartColumn },
+    { label: 'Notas fiscais', path: 'notas-fiscais', icon: ReceiptText },
+    { label: 'Faturamento', path: 'faturamento', icon: Gauge },
+    { label: 'Obrigações', path: 'obrigacoes', icon: CalendarCheck },
+    { label: 'Relatórios fiscais', path: 'relatorios', icon: FileSpreadsheet },
     { label: 'Configurações', path: 'configuracoes', icon: Settings },
   ],
 }

@@ -42,6 +42,11 @@ interface UploadDocumentDialogProps {
   workspaceId: string
   today: IsoDate
   attachTo?: AttachTarget
+  /** Título e tipo padrão diferentes (ex.: arquivo de uma nota fiscal). */
+  title?: string
+  defaultKind?: DocumentKind
+  /** Recebe o id do documento criado (antes de onSaved). */
+  onUploaded?: (documentId: string) => void | Promise<void>
   onSaved: () => void | Promise<void>
 }
 
@@ -59,6 +64,9 @@ function UploadForm({
   workspaceId,
   today,
   attachTo,
+  title,
+  defaultKind,
+  onUploaded,
   onSaved,
   onDone,
 }: Omit<UploadDocumentDialogProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
@@ -66,7 +74,7 @@ function UploadForm({
   const [file, setFile] = useState<File | null>(null)
   const [values, setValues] = useState<DocumentFormValues>(() => ({
     name: '',
-    kind: (attachTo ? 'receipt' : 'other') satisfies DocumentKind,
+    kind: defaultKind ?? ((attachTo ? 'receipt' : 'other') satisfies DocumentKind),
     documentOn: attachTo?.date ?? today,
   }))
   const [errors, setErrors] = useState<DocumentFormErrors>({})
@@ -112,6 +120,7 @@ function UploadForm({
       setSubmitting(false)
       return
     }
+    await onUploaded?.(result.data)
     await onSaved()
     toast.success(attachTo ? 'Comprovante anexado' : 'Documento enviado')
     onDone()
@@ -120,7 +129,7 @@ function UploadForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-5">
       <DialogHeader>
-        <DialogTitle>{attachTo ? 'Anexar comprovante' : 'Enviar documento'}</DialogTitle>
+        <DialogTitle>{title ?? (attachTo ? 'Anexar comprovante' : 'Enviar documento')}</DialogTitle>
         <DialogDescription>
           PDF ou imagem (JPG, PNG, WEBP) de até 10 MB. O arquivo fica guardado de forma privada: só
           quem participa deste ambiente consegue abrir.

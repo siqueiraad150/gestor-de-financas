@@ -245,10 +245,12 @@ As referências servem para estudo e inspiração. Não copiar uma página intei
 - Obrigações e lembretes configuráveis.
 
 ### Fase 5 — Evolução
-- Conciliação bancária/importação de extratos.
+- Conciliação bancária/importação de extratos. ✅ (OFX/CSV, sem integração direta com banco)
 - Relatórios avançados.
-- Assistente inteligente com confirmação antes de gravar lançamentos.
-- Planos, cobrança SaaS e painel administrativo.
+- Assistente inteligente com confirmação antes de gravar lançamentos. ⏳ não iniciado (precisa de decisão e chave de API)
+- Planos, cobrança SaaS e painel administrativo. ⏳ não iniciado (precisa de decisão e conta em provedor de pagamento)
+
+**Estado em 2027-01-01:** Fases 1 a 4 implementadas, mais contas a pagar, estorno, transferência entre ambientes, importação de extrato e LGPD (exportar/excluir). As migrations de `20270101*` foram escritas e testadas só no app (Supabase falso); ainda precisam ser aplicadas e testadas no banco de dev.
 
 ## 10. Critérios de qualidade
 
@@ -448,9 +450,43 @@ Rota `/app/:workspaceId/movimentacoes`, em `src/features/transactions`:
   - cancelar com confirmação: o lançamento sai dos saldos e totais e continua visível riscado. Não há exclusão.
 - **Estados**: sem contas (leva ao cadastro), mês vazio, filtros sem resultado, carregando e erro com "Tentar novamente".
 
+### Ambiente MEI (Fase 4)
+
+Em `src/features/mei`, migration `20270101100000_mei_core.sql` e testes em `011_mei.sql`. O sistema **organiza** informações: não emite nota, não gera DAS, não entrega declaração e não substitui o contador.
+
+- **Recebimentos** (`/recebimentos`) e **Despesas** (`/despesas`): a mesma tela de Movimentações filtrada. No recebimento informa-se a natureza (revenda de mercadorias, produtos industrializados, serviços — contam como faturamento; dinheiro próprio, empréstimo, estorno/devolução, outra origem — não contam), o cliente e o meio. O meio (PIX etc.) não define a natureza; "Classificar depois" deixa o valor **fora** do faturamento até ser classificado, com aviso e filtro "A classificar".
+- **Clientes** (`/clientes`): pessoa (CPF) ou empresa (CNPJ), documento opcional com dígito verificador conferido no app e no banco; arquivar em vez de excluir.
+- **Notas fiscais** (`/notas-fiscais`): controle das notas emitidas no emissor oficial (número, série, data, cliente, valor, natureza, código de verificação, recebimento ligado e arquivo). "Marcar como cancelada" só registra o cancelamento feito no emissor; a nota fica no histórico e não pode mais ser alterada. A aba "Arquivos" é a tela de Documentos do MEI.
+- **Faturamento** (`/faturamento`): receita bruta do ano pela data do recebimento (só pagos), por mês e atividade, com total acumulado e medidor do limite anual (até 80% "dentro", 80–100% "perto", acima "passou"). No ano de abertura mostra uma **estimativa** proporcional (limite ÷ 12 × meses), marcada para confirmar com o contador.
+- **Obrigações** (`/obrigacoes`): DAS de cada mês (vence no dia 20 do mês seguinte) e DASN-SIMEI do ano anterior (até 31/05), com estados "Vence hoje", "Vencido" (a partir do dia seguinte), "Vence em breve" (7 dias); marcar pago/entregue (data e valor opcional) e desfazer; lembretes próprios. No ano de abertura começa no mês de abertura.
+- **Relatórios fiscais** (`/relatorios`): relatório mensal das receitas brutas em três atividades, cada uma "sem nota registrada" e "com nota registrada" (não chamamos de "dispensa": isso depende do caso), e resumo do ano para a DASN (comércio+indústria, serviços, empregado). CSV e impressão/PDF. O resultado do ano (receitas × despesas) fica na aba "Resultado do ano".
+- **Perfil do negócio** (Configurações): razão social, CNPJ, abertura, atividade, município/UF, o que faz e se tem empregado.
+- **Parâmetros legais** na tabela `fiscal_parameters` (versionados por data, com base legal, fonte e data de verificação; só leitura para o app). Verificados em **2027-01-01**:
+  - limite anual: R$ 81.000 até 2026; R$ 110.000 em 2027 e R$ 140.000 a partir de 2028 (LC nº 238/2026) — [gov.br/memp — Teto do MEI](https://www.gov.br/memp/pt-br/prospera-mei/teto-do-mei);
+  - DAS: dia 20 do mês seguinte (Resolução CGSN nº 140/2018);
+  - DASN-SIMEI: até 31 de maio do ano seguinte.
+  - **Não implementado por falta de confirmação oficial**: tolerância de 20% acima do limite e regras de desenquadramento. Dia 20 em fim de semana/feriado: o app avisa para conferir no PGMEI.
+
+### Contas a pagar, estorno, entre ambientes e importação
+
+Migration `20270101110000_reversals_transfers_imports.sql`, testes em `012_reversals_transfers.sql`.
+
+- **Contas a pagar** (`/contas-a-pagar`, nos dois ambientes): abas A pagar / A receber, agrupadas em vencidas, vencem hoje, próximos 7 dias, mais adiante e sem vencimento, com total; "Paguei/Recebi" marca na data de hoje.
+- **Estorno** (menu da linha → "Estornar", só em pagos): cria uma movimentação ligada à original (`reversal_of_id`), do mesmo tipo e categoria, que entra nos totais e no saldo com sinal contrário. Exemplo: compra de R$ 100 com estorno de R$ 30 → despesa de R$ 70 e +R$ 30 na conta. A soma dos estornos não passa do valor original; a original com estorno ativo não pode ser cancelada nem ter valor/tipo alterados; não se estorna estorno nem transferência.
+- **Entre ambientes** (botão em Movimentações, quando existem os dois): cria os dois lados de uma vez (`transfer_group`, saída e entrada), exige ser dono/editor nos dois, não aceita cartão nem data futura; não é receita nem despesa; só a descrição pode mudar e cancelar um lado cancela o outro.
+- **Importar extrato** (`/movimentacoes/importar`): OFX (1.x e 2.x) ou CSV (cabeçalho com Data, Descrição e Valor ou Entrada/Saída; `;` ou `,`; UTF-8 ou Latin-1), até 2 MB. Valores lidos sem float. Antes de gravar, cada linha aparece como: já importada (mesmo identificador — bloqueado também no banco), "dá baixa" numa pendência da conta com mesmo tipo e valor a até 5 dias, "parece já lançada" (pago à mão, mesmo valor, até 2 dias — fica desmarcada) ou nova. Categoria padrão por tipo, ajustável por linha. No MEI as entradas entram "a classificar".
+
+### Seus dados (LGPD) e impressão
+
+Migration `20270101120000_account_deletion.sql`.
+
+- **Exportar todos os dados** (Configurações): um JSON com perfil e, por ambiente, contas, categorias, movimentações, recorrências, orçamento, metas, documentos (dados), clientes, notas e obrigações. Os arquivos anexados são baixados em Documentos.
+- **Excluir minha conta**: digitar `EXCLUIR`; o app apaga os arquivos dos ambientes de que a pessoa é dona e a função `delete_my_account` apaga ambientes, dados e login (recusa se ainda houver arquivo, para não deixar arquivo órfão).
+- **Imprimir / salvar PDF** em Relatórios e Relatórios fiscais (o cabeçalho do app some na impressão).
+
 ### Documentos e exportações (Fase 3)
 
-Rota `/app/:workspaceId/documentos` (só no ambiente Pessoal por ora), em `src/features/documents`; exportações em `src/features/exports` e `src/lib/finance/csv.ts`.
+Rota `/app/:workspaceId/documentos` no Pessoal (no MEI, aba "Arquivos" de Notas fiscais), em `src/features/documents`; exportações em `src/features/exports` e `src/lib/finance/csv.ts`.
 
 - **Documentos** (regras aprovadas em 2026-12-25):
   - PDF, JPG, PNG ou WEBP de até 10 MB (HEIC ainda não); o app confere antes de enviar e o bucket confere de novo no servidor;
@@ -461,7 +497,7 @@ Rota `/app/:workspaceId/documentos` (só no ambiente Pessoal por ora), em `src/f
   - excluir apaga de vez o arquivo e o registro, depois de confirmação; o histórico (`audit_log`) guarda só nome, tipo, tamanho, quem e quando; excluir o documento não mexe na movimentação.
 - **Banco** (migration `20261226160000_documents.sql`): bucket privado `documents` (limite de tamanho e tipos no próprio bucket), arquivos em `<workspace_id>/<id>.<ext>`; políticas no `storage.objects` (ver: membros; enviar e excluir: dono ou editor; sem substituir arquivo); tabela `documents` com tipo e tamanho copiados do Storage pelo gatilho (não vêm do navegador), conferência da pasta do ambiente e da movimentação do mesmo ambiente; RLS por papel; testes em `010_documents.sql`.
 - **Exportar CSV**: em Movimentações, o mês exibido ou o ano inteiro; em Relatórios, a tabela do ano com o total e os totais por categoria. Formato para Excel/Planilhas em pt-BR: separador `;`, vírgula decimal sem milhar (`-1500,00`), datas `DD/MM/AAAA`, UTF-8 com BOM; despesas saem negativas, receitas positivas e transferências sem sinal; inclui canceladas com a coluna Situação; texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo (proteção contra fórmula).
-- **Limitações**: o conteúdo do arquivo não é inspecionado (só tipo declarado e tamanho); um link aberto antes da exclusão pode continuar funcionando até vencer (no máximo 60 s); não há troca de arquivo (exclui e envia de novo); exportação em PDF e backup completo (LGPD) ficam para depois; no MEI, documentos virão com o módulo de Notas fiscais.
+- **Limitações**: o conteúdo do arquivo não é inspecionado (só tipo declarado e tamanho); um link aberto antes da exclusão pode continuar funcionando até vencer (no máximo 60 s); não há troca de arquivo (exclui e envia de novo); a exportação em PDF é pela impressão do navegador.
 
 ### Planejamento: orçamento e metas (Fase 3)
 

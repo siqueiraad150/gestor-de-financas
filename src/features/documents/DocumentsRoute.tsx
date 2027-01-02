@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   CircleAlert,
   Download,
@@ -53,7 +53,14 @@ const kindOptions = [
   ...DOCUMENT_KINDS.map((k) => ({ value: k, label: documentKindLabels[k] })),
 ] as const satisfies readonly { value: KindFilter; label: string }[]
 
-export function DocumentsRoute() {
+/** `tabs`: subnavegação opcional (no MEI, aba "Arquivos" de Notas fiscais). */
+export function DocumentsRoute({
+  tabs,
+  title = 'Documentos',
+}: {
+  tabs?: ReactNode
+  title?: string
+}) {
   const workspace = useCurrentWorkspace()
   const [today] = useState(() => todayInTimeZone(workspace.time_zone))
   const [month, setMonth] = useState<YearMonth>(() => yearMonthOf(today))
@@ -67,7 +74,7 @@ export function DocumentsRoute() {
     <>
       <PageHeader
         eyebrow={`Ambiente ${workspaceKindInfo[workspace.kind].label}`}
-        title="Documentos"
+        title={title}
         description="Comprovantes, notas fiscais e contratos guardados de forma privada. Dá para ligar um comprovante a uma movimentação pelo menu dela, em Movimentações."
         actions={
           hasAny && (
@@ -78,6 +85,8 @@ export function DocumentsRoute() {
           )
         }
       />
+
+      {tabs}
 
       <div className="mt-6">
         {state.status === 'loading' && (

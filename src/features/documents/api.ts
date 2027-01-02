@@ -81,7 +81,7 @@ export async function uploadDocument(
   workspaceId: string,
   file: File,
   input: DocumentInput,
-): Promise<ApiResult<null>> {
+): Promise<ApiResult<string>> {
   const id = crypto.randomUUID()
   const path = `${workspaceId}/${id}.${ACCEPTED_FILE_TYPES[file.type] ?? 'bin'}`
   try {
@@ -109,7 +109,7 @@ export async function uploadDocument(
       await supabase.storage.from(BUCKET).remove([path])
       return { ok: false, message: errorMessage(error) }
     }
-    return { ok: true, data: null }
+    return { ok: true, data: id }
   } catch {
     return { ok: false, message: SAVE_ERROR }
   }
