@@ -36,3 +36,7 @@ supabase/.branches
 *senha*
 *password*
 *credenciais*
+# ...mas arquivos de código e modelos de e-mail com esses nomes devem ser versionados
+!src/**/*password*
+!src/**/*Password*
+!supabase/templates/*senha*.html

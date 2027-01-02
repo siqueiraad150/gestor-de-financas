@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redefinir sua senha</title>
+  </head>
+  <body style="margin:0;padding:0;background:#F2F5F8;font-family:Arial,Helvetica,sans-serif;color:#102A43;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2F5F8;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border:1px solid #D9E2EC;border-radius:8px;">
+            <tr>
+              <td style="padding:28px 32px 0 32px;font-size:14px;font-weight:bold;">Gestor Financeiro</td>
+            </tr>
+            <tr>
+              <td style="padding:20px 32px 8px 32px;">
+                <h1 style="margin:0 0 12px 0;font-size:22px;line-height:1.3;">Redefinir sua senha</h1>
+                <p style="margin:0;font-size:16px;line-height:1.5;color:#334E68;">Recebemos um pedido para redefinir a senha da conta {{ .Email }}.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 32px;">
+                <a href="{{ .SiteURL }}/redefinir-senha?token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;background:#102A43;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:bold;padding:12px 20px;border-radius:6px;">Criar nova senha</a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 32px 28px 32px;font-size:14px;line-height:1.5;color:#486581;">
+                <p style="margin:0;">O link vale por 1 hora e só pode ser usado uma vez. Se você não pediu a troca, ignore este e-mail: sua senha continua a mesma.</p>
+                <p style="margin:16px 0 0 0;">Se o botão não funcionar, copie e cole este endereço no navegador:<br />
+                <span style="word-break:break-all;color:#334E68;">{{ .SiteURL }}/redefinir-senha?token_hash={{ .TokenHash }}&amp;type=recovery</span></p>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:16px 0 0 0;font-size:12px;color:#627D98;">E-mail automático. Não responda esta mensagem.</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
