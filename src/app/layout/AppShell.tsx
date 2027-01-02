@@ -1,11 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
-import { NavLink } from 'react-router'
-import { motion } from 'motion/react'
-import { cn } from '@/lib/utils'
 import { Brand } from '@/components/shared/BrandMark'
 import { UserMenu } from '@/app/layout/UserMenu'
 import { WorkspaceSwitcher } from '@/features/workspaces/components/WorkspaceSwitcher'
-import { moduleNav } from '@/features/workspaces/navigation'
+import { DesktopModuleNav, MobileModuleNav } from '@/app/layout/ModuleNav'
 import type { Workspace } from '@/features/workspaces/types'
 
 export function AppShell({
@@ -17,8 +14,6 @@ export function AppShell({
   workspaces: Workspace[]
   children: ReactNode
 }) {
-  const modules = moduleNav[workspace.kind]
-
   // Diálogos e menus são renderizados no <body> (portais): a cor do ambiente também vale para eles.
   useEffect(() => {
     const root = document.documentElement
@@ -40,7 +35,8 @@ export function AppShell({
       <header className="bg-navy-900 relative isolate text-white print:hidden">
         <div aria-hidden="true" className="bg-dots pointer-events-none absolute inset-0 -z-10" />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3 sm:gap-x-6">
+            <MobileModuleNav workspace={workspace} />
             <Brand />
             <div className="order-last w-full sm:order-none sm:w-auto">
               <WorkspaceSwitcher workspaces={workspaces} currentId={workspace.id} />
@@ -49,37 +45,7 @@ export function AppShell({
               <UserMenu />
             </div>
           </div>
-          <nav aria-label="Módulos" className="-mb-px flex gap-1 overflow-x-auto">
-            {modules.map(({ label, path, icon: Icon }) => (
-              <NavLink
-                key={label}
-                to={path ? `/app/${workspace.id}/${path}` : `/app/${workspace.id}`}
-                // Início do ambiente só fica ativo nele mesmo; módulos ficam ativos nas subpáginas.
-                end={path === ''}
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex h-11 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none focus-visible:ring-inset',
-                    isActive ? 'text-white' : 'text-navy-200 hover:text-white',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon className="size-4" aria-hidden="true" />
-                    {label}
-                    {isActive && (
-                      <motion.span
-                        layoutId="module-underline"
-                        aria-hidden="true"
-                        className="bg-workspace-bright absolute inset-x-2 bottom-0 h-0.5 rounded-full"
-                        transition={{ type: 'spring', visualDuration: 0.3, bounce: 0.1 }}
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </nav>
+          <DesktopModuleNav workspace={workspace} />
         </div>
       </header>
       <main

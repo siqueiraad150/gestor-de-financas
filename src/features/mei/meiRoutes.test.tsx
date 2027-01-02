@@ -41,28 +41,30 @@ async function pick(user: ReturnType<typeof userEvent.setup>, label: string, opt
 }
 
 describe('navegação do MEI', () => {
-  it('mostra os módulos do MEI na ordem', async () => {
+  it('mostra os módulos do MEI e agrupa o fiscal', async () => {
+    const user = userEvent.setup()
     seedMei()
     renderApp('/app/ws-mei')
     const nav = await screen.findByRole('navigation', { name: 'Módulos' })
     expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((l) => l.textContent),
+      Array.from(nav.querySelectorAll<HTMLElement>(':scope > a, :scope > button')).map(
+        (e) => e.getAttribute('aria-label') ?? e.textContent,
+      ),
     ).toEqual([
       'Visão geral',
       'Movimentações',
-      'Recebimentos',
-      'Despesas',
-      'Contas a pagar',
       'Clientes',
       'Contas e caixas',
-      'Notas fiscais',
-      'Faturamento',
-      'Obrigações',
-      'Relatórios fiscais',
+      'Fiscal',
       'Configurações',
     ])
+    await user.click(within(nav).getByRole('button', { name: 'Fiscal' }))
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((i) => i.querySelector('span > span')?.textContent),
+    ).toEqual(['Notas fiscais', 'Faturamento', 'Obrigações', 'Relatórios fiscais'])
   })
 
   it('módulo do MEI aberto no Pessoal volta para a visão geral', async () => {

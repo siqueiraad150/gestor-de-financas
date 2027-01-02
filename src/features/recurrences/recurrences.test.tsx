@@ -55,7 +55,7 @@ describe('recorrências', () => {
       'page',
     )
     const modules = screen.getByRole('navigation', { name: 'Módulos' })
-    expect(within(modules).getByRole('link', { name: 'Movimentações' })).toHaveAttribute(
+    expect(within(modules).getByRole('button', { name: 'Movimentações' })).toHaveAttribute(
       'aria-current',
       'page',
     )

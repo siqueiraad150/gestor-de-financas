@@ -40,17 +40,17 @@ async function pick(user: ReturnType<typeof userEvent.setup>, label: string, opt
 }
 
 describe('movimentações', () => {
-  it('aparece na navegação entre Visão geral e Contas a pagar', async () => {
+  it('menu do topo: poucos itens, Movimentações agrupa as telas de lançamentos', async () => {
+    const user = userEvent.setup()
     seed()
     renderApp('/app/ws-personal')
     const modules = await screen.findByRole('navigation', { name: 'Módulos' })
-    const labels = within(modules)
-      .getAllByRole('link')
-      .map((l) => l.textContent)
-    expect(labels).toEqual([
+    const top = Array.from(
+      modules.querySelectorAll<HTMLElement>(':scope > a, :scope > button'),
+    ).map((e) => e.getAttribute('aria-label') ?? e.textContent)
+    expect(top).toEqual([
       'Visão geral',
       'Movimentações',
-      'Contas a pagar',
       'Contas e carteiras',
       'Cartões',
       'Planejamento',
@@ -58,6 +58,36 @@ describe('movimentações', () => {
       'Relatórios',
       'Configurações',
     ])
+    await user.click(within(modules).getByRole('button', { name: 'Movimentações' }))
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((i) => i.querySelector('span > span')?.textContent),
+    ).toEqual(['Todas as movimentações', 'Contas a pagar', 'Recorrências', 'Importar extrato'])
+    await user.click(within(menu).getByRole('menuitem', { name: /Contas a pagar/ }))
+    expect(
+      await screen.findByRole('heading', { name: 'Contas a pagar', level: 1 }),
+    ).toBeInTheDocument()
+    expect(within(modules).getByRole('button', { name: 'Movimentações' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('em telas menores, o botão Menu abre o painel com todos os módulos', async () => {
+    const user = userEvent.setup()
+    seed()
+    renderApp('/app/ws-personal')
+    await user.click(await screen.findByRole('button', { name: 'Abrir menu' }))
+    const panel = await screen.findByRole('dialog', { name: 'Menu' })
+    const nav = within(panel).getByRole('navigation', { name: 'Menu principal' })
+    expect(within(nav).getAllByRole('link')).toHaveLength(11)
+    await user.click(within(nav).getByRole('link', { name: 'Cartões' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument(),
+    )
+    expect(await screen.findByRole('heading', { name: 'Cartões', level: 1 })).toBeInTheDocument()
   })
 
   it('sem contas, explica que é preciso cadastrar uma conta antes', async () => {
