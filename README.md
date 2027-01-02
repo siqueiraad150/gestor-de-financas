@@ -250,7 +250,7 @@ As referências servem para estudo e inspiração. Não copiar uma página intei
 - Assistente inteligente com confirmação antes de gravar lançamentos. ⏳ não iniciado (precisa de decisão e chave de API)
 - Planos, cobrança SaaS e painel administrativo. ⏳ não iniciado (precisa de decisão e conta em provedor de pagamento)
 
-**Estado em 2027-01-01:** Fases 1 a 4 implementadas, mais contas a pagar, estorno, transferência entre ambientes, importação de extrato e LGPD (exportar/excluir). As migrations de `20270101*` foram escritas e testadas só no app (Supabase falso); ainda precisam ser aplicadas e testadas no banco de dev.
+**Estado em 2027-01-01:** Fases 1 a 4 implementadas, mais contas a pagar, estorno, transferência entre ambientes, importação de extrato e LGPD (exportar/excluir). As migrations `20270101*` estão aplicadas e testadas no banco de **dev** (todos os testes de RLS, incluindo `011` e `012`, e um teste de ponta a ponta no navegador); ainda **não** foram aplicadas em produção.
 
 ## 10. Critérios de qualidade
 

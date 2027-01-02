@@ -109,7 +109,7 @@ begin
   out := out || results_eq(
     format($$ select revenue_kind::text, with_document, total_cents from public.mei_revenue_totals(%L, '2027-01-01', '2027-12-31')
               order by revenue_kind nulls last, with_document $$, ws_m),
-    $$ values ('services'::text, false, 20000::bigint), ('services', true, 50000), ('own_funds', false, 200000),
+    $$ values ('own_funds'::text, false, 200000::bigint), ('services', false, 20000), ('services', true, 50000),
               (null, false, 30000) $$,
     'faturamento: por natureza, com/sem nota; pendente fora; PIX próprio e não classificado separados');
 

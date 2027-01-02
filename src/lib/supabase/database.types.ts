@@ -163,7 +163,15 @@ export type Database = {
           updated_at?: string
           workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "business_profiles_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       categories: {
         Row: {
@@ -297,7 +305,15 @@ export type Database = {
           updated_at?: string
           workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "clients_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       documents: {
         Row: {
@@ -428,7 +444,36 @@ export type Database = {
           verification_code?: string | null
           workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_notes_client_fk"
+            columns: ["workspace_id", "client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "fiscal_notes_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fiscal_notes_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fiscal_notes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       fiscal_parameters: {
         Row: {
@@ -636,7 +681,22 @@ export type Database = {
           updated_at?: string
           workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "mei_obligations_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mei_obligations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -775,23 +835,18 @@ export type Database = {
       }
       transactions: {
         Row: {
-          client_id: string | null
-          import_ref: string | null
-          payment_method: Database["public"]["Enums"]["payment_method"] | null
-          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
-          reversal_of_id: string | null
-          transfer_direction: Database["public"]["Enums"]["transfer_direction"] | null
-          transfer_group: string | null
           account_id: string
           amount_cents: number
           canceled_at: string | null
           category_id: string | null
+          client_id: string | null
           created_at: string
           created_by: string | null
           description: string
           destination_account_id: string | null
           due_on: string | null
           id: string
+          import_ref: string | null
           installment_count: number | null
           installment_group: string | null
           installment_number: number | null
@@ -799,33 +854,35 @@ export type Database = {
           notes: string | null
           occurred_on: string
           paid_on: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"] | null
           recurrence_id: string | null
           recurrence_on: string | null
           reference_on: string | null
+          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id: string | null
           status: Database["public"]["Enums"]["transaction_status"]
+          transfer_direction:
+            | Database["public"]["Enums"]["transfer_direction"]
+            | null
+          transfer_group: string | null
           type: Database["public"]["Enums"]["transaction_type"]
           updated_at: string
           workspace_id: string
         }
         ComputedFields: never
         Insert: {
-          client_id?: string | null
-          import_ref?: string | null
-          payment_method?: Database["public"]["Enums"]["payment_method"] | null
-          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
-          reversal_of_id?: string | null
-          transfer_direction?: Database["public"]["Enums"]["transfer_direction"] | null
-          transfer_group?: string | null
           account_id: string
           amount_cents: number
           canceled_at?: string | null
           category_id?: string | null
+          client_id?: string | null
           created_at?: string
           created_by?: string | null
           description: string
           destination_account_id?: string | null
           due_on?: string | null
           id?: string
+          import_ref?: string | null
           installment_count?: number | null
           installment_group?: string | null
           installment_number?: number | null
@@ -833,32 +890,34 @@ export type Database = {
           notes?: string | null
           occurred_on: string
           paid_on?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
           recurrence_id?: string | null
           recurrence_on?: string | null
           reference_on?: never
+          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id?: string | null
           status?: Database["public"]["Enums"]["transaction_status"]
+          transfer_direction?:
+            | Database["public"]["Enums"]["transfer_direction"]
+            | null
+          transfer_group?: string | null
           type: Database["public"]["Enums"]["transaction_type"]
           updated_at?: string
           workspace_id: string
         }
         Update: {
-          client_id?: string | null
-          import_ref?: string | null
-          payment_method?: Database["public"]["Enums"]["payment_method"] | null
-          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
-          reversal_of_id?: string | null
-          transfer_direction?: Database["public"]["Enums"]["transfer_direction"] | null
-          transfer_group?: string | null
           account_id?: string
           amount_cents?: number
           canceled_at?: string | null
           category_id?: string | null
+          client_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: string
           destination_account_id?: string | null
           due_on?: string | null
           id?: string
+          import_ref?: string | null
           installment_count?: number | null
           installment_group?: string | null
           installment_number?: number | null
@@ -866,10 +925,17 @@ export type Database = {
           notes?: string | null
           occurred_on?: string
           paid_on?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
           recurrence_id?: string | null
           recurrence_on?: string | null
           reference_on?: never
+          revenue_kind?: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id?: string | null
           status?: Database["public"]["Enums"]["transaction_status"]
+          transfer_direction?:
+            | Database["public"]["Enums"]["transfer_direction"]
+            | null
+          transfer_group?: string | null
           type?: Database["public"]["Enums"]["transaction_type"]
           updated_at?: string
           workspace_id?: string
@@ -897,6 +963,13 @@ export type Database = {
             referencedColumns: ["workspace_id", "id"]
           },
           {
+            foreignKeyName: "transactions_client_fk"
+            columns: ["workspace_id", "client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
             foreignKeyName: "transactions_destination_account_fk"
             columns: ["workspace_id", "destination_account_id"]
             isOneToOne: false
@@ -916,6 +989,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "recurrences"
             referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_reversal_of_id_fkey"
+            columns: ["reversal_of_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "transactions_workspace_id_fkey"
@@ -1061,7 +1141,47 @@ export type Database = {
           p_on: string
           p_transaction_id: string
         }
-        Returns: Database["public"]["Tables"]["transactions"]["Row"]
+        Returns: {
+          account_id: string
+          amount_cents: number
+          canceled_at: string | null
+          category_id: string | null
+          client_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          destination_account_id: string | null
+          due_on: string | null
+          id: string
+          import_ref: string | null
+          installment_count: number | null
+          installment_group: string | null
+          installment_number: number | null
+          invoice_on: string | null
+          notes: string | null
+          occurred_on: string
+          paid_on: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"] | null
+          recurrence_id: string | null
+          recurrence_on: string | null
+          reference_on: string | null
+          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
+          reversal_of_id: string | null
+          status: Database["public"]["Enums"]["transaction_status"]
+          transfer_direction:
+            | Database["public"]["Enums"]["transfer_direction"]
+            | null
+          transfer_group: string | null
+          type: Database["public"]["Enums"]["transaction_type"]
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "transactions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       create_workspace: {
         Args: {
@@ -1108,7 +1228,7 @@ export type Database = {
         Args: { p_from: string; p_to: string; p_workspace_id: string }
         Returns: {
           month: string
-          revenue_kind: Database["public"]["Enums"]["revenue_kind"] | null
+          revenue_kind: Database["public"]["Enums"]["revenue_kind"]
           total_cents: number
           transaction_count: number
           with_document: boolean
@@ -1143,16 +1263,29 @@ export type Database = {
         | "other"
         | "credit_card"
       category_kind: "income" | "expense"
-      document_kind: "receipt" | "invoice" | "contract" | "other"
-      recurrence_frequency: "monthly" | "yearly"
-      transaction_status: "pending" | "paid" | "canceled"
-      transaction_type: "income" | "expense" | "transfer"
       client_kind: "person" | "company"
+      document_kind: "receipt" | "invoice" | "contract" | "other"
       fiscal_note_kind: "nfse" | "nfe" | "nfce" | "other"
       fiscal_note_status: "issued" | "canceled"
       obligation_kind: "das" | "dasn_simei" | "custom"
-      payment_method: "pix" | "cash" | "bank_transfer" | "card" | "boleto" | "other"
-      revenue_kind: "commerce" | "industry" | "services" | "own_funds" | "loan" | "refund" | "other_non_revenue"
+      payment_method:
+        | "pix"
+        | "cash"
+        | "bank_transfer"
+        | "card"
+        | "boleto"
+        | "other"
+      recurrence_frequency: "monthly" | "yearly"
+      revenue_kind:
+        | "commerce"
+        | "industry"
+        | "services"
+        | "own_funds"
+        | "loan"
+        | "refund"
+        | "other_non_revenue"
+      transaction_status: "pending" | "paid" | "canceled"
+      transaction_type: "income" | "expense" | "transfer"
       transfer_direction: "out" | "in"
       workspace_kind: "personal" | "mei"
       workspace_role: "owner" | "editor" | "viewer"
@@ -1292,16 +1425,31 @@ export const Constants = {
         "credit_card",
       ],
       category_kind: ["income", "expense"],
-      document_kind: ["receipt", "invoice", "contract", "other"],
-      recurrence_frequency: ["monthly", "yearly"],
-      transaction_status: ["pending", "paid", "canceled"],
-      transaction_type: ["income", "expense", "transfer"],
       client_kind: ["person", "company"],
+      document_kind: ["receipt", "invoice", "contract", "other"],
       fiscal_note_kind: ["nfse", "nfe", "nfce", "other"],
       fiscal_note_status: ["issued", "canceled"],
       obligation_kind: ["das", "dasn_simei", "custom"],
-      payment_method: ["pix", "cash", "bank_transfer", "card", "boleto", "other"],
-      revenue_kind: ["commerce", "industry", "services", "own_funds", "loan", "refund", "other_non_revenue"],
+      payment_method: [
+        "pix",
+        "cash",
+        "bank_transfer",
+        "card",
+        "boleto",
+        "other",
+      ],
+      recurrence_frequency: ["monthly", "yearly"],
+      revenue_kind: [
+        "commerce",
+        "industry",
+        "services",
+        "own_funds",
+        "loan",
+        "refund",
+        "other_non_revenue",
+      ],
+      transaction_status: ["pending", "paid", "canceled"],
+      transaction_type: ["income", "expense", "transfer"],
       transfer_direction: ["out", "in"],
       workspace_kind: ["personal", "mei"],
       workspace_role: ["owner", "editor", "viewer"],

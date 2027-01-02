@@ -75,7 +75,7 @@ begin
   out := out || results_eq(
     format($$ select workspace_id, transfer_direction::text, amount_cents from public.transactions
               where transfer_group = %L order by transfer_direction $$, grp),
-    format($$ values (%L::uuid, 'out'::text, 25000::bigint), (%L::uuid, 'in', 25000) $$, ws_p, ws_m),
+    format($$ values (%L::uuid, 'in'::text, 25000::bigint), (%L::uuid, 'out', 25000) $$, ws_m, ws_p),
     'dois lados ligados, um em cada ambiente');
   out := out || is(
     (select current_balance_cents from public.account_balances where account_id = bank_p)
